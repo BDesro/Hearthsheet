@@ -16,6 +16,51 @@ public class GameplayTests
         return c;
     }
 
+    [Theory]
+    [InlineData(7, 10)]  // half rounds down, minimum 10
+    [InlineData(19, 10)]
+    [InlineData(25, 12)]
+    public void Damage_WhileConcentrating_NamesSaveDc(int damage, int dc)
+    {
+        var c = Fighter(50);
+        c.Spellcasting.Concentration = "Bless";
+        Assert.EndsWith($"Concentration save DC {dc} for Bless.", c.TakeDamage(damage));
+        Assert.Equal("Bless", c.Spellcasting.Concentration);
+    }
+
+    [Fact]
+    public void Damage_ConcentrationDc_IsHalfTheDamage_IncludingTempHp()
+    {
+        var c = Fighter(50);
+        c.Combat.TemporaryHp = 30;
+        c.Spellcasting.Concentration = "Haste";
+        Assert.EndsWith("Concentration save DC 17 for Haste.", c.TakeDamage(35));
+    }
+
+    [Fact]
+    public void Damage_ToZeroHp_EndsConcentration()
+    {
+        var c = Fighter();
+        c.Spellcasting.Concentration = "Bless";
+        Assert.EndsWith("Concentration on Bless ended.", c.TakeDamage(25));
+        Assert.Equal("", c.Spellcasting.Concentration);
+    }
+
+    [Theory]
+    [InlineData(Condition.Incapacitated, "")]
+    [InlineData(Condition.Stunned, "")]
+    [InlineData(Condition.Paralyzed, "")]
+    [InlineData(Condition.Petrified, "")]
+    [InlineData(Condition.Unconscious, "")]
+    [InlineData(Condition.Prone, "Bless")]
+    public void IncapacitatingConditions_EndConcentration(Condition condition, string left)
+    {
+        var c = Fighter();
+        c.Spellcasting.Concentration = "Bless";
+        c.AddCondition(condition);
+        Assert.Equal(left, c.Spellcasting.Concentration);
+    }
+
     [Fact]
     public void Damage_ReducesHp_AndHealCapsAtMax()
     {

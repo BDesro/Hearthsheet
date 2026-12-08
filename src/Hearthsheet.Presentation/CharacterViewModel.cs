@@ -114,10 +114,13 @@ public sealed class CharacterViewModel : Observable, IDisposable
     public bool IsMulticlass => Character.Identity.Classes.Count > 1;
     public string HitDiceTotalText => "Total " + string.Join(" + ", CharacterRules.HitDicePools(Character).Select(p => $"{p.Total}d{p.Size}"));
     public string HitDiceRemainingText => string.Join(" · ", CharacterRules.HitDicePools(Character).Select(p => $"{p.Remaining}d{p.Size}"));
-    /// <summary>One "Wizard · INT · DC 15 · +7" line per casting entry.</summary>
+    /// <summary>One "Wizard · INT · DC 15 · +7 · up to 2nd" line per casting entry (the class's highest learnable spell level).</summary>
     public IReadOnlyList<string> CasterLines =>
         [.. Character.Identity.Classes.Where(e => e.SpellcastingAbility is not null).Select(e =>
-            $"{e.Name} · {e.SpellcastingAbility!.Value.Abbreviation()} · DC {CharacterRules.SpellSaveDc(Character, e)} · {CharacterRules.FormatModifier(CharacterRules.SpellAttackBonus(Character, e)!.Value)}")];
+            $"{e.Name} · {e.SpellcastingAbility!.Value.Abbreviation()} · DC {CharacterRules.SpellSaveDc(Character, e)} · {CharacterRules.FormatModifier(CharacterRules.SpellAttackBonus(Character, e)!.Value)}"
+            + (e.Caster == CasterType.None ? "" : SrdCatalog.MaxSpellLevel(e) is > 0 and var max ? $" · up to {Ordinal(max)}" : " · no slots yet"))];
+
+    private static string Ordinal(int n) => n + (n switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
     /// <summary>The entry the sheet's ability picker edits: the primary caster, or the first class until one casts.</summary>
     public ClassLevel SpellcastingEntry => CharacterRules.PrimaryCaster(Character) ?? FirstClass;
     public string ClassSummary => CharacterRules.ClassSummary(Character);
