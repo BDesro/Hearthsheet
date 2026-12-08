@@ -110,12 +110,7 @@ public static class SrdCatalog
     {
         var casters = classes.Where(e => e.Caster is CasterType.Full or CasterType.Half or CasterType.Third).ToList();
         var effective = casters.Count == 1
-            ? casters[0].Caster switch
-            {
-                CasterType.Full => casters[0].Level,
-                CasterType.Half => casters[0].Level < 2 && !RoundsUp(casters[0]) ? 0 : (casters[0].Level + 1) / 2,
-                _ => casters[0].Level < 3 ? 0 : (casters[0].Level + 2) / 3,
-            }
+            ? SingleClassCasterLevel(casters[0])
             : casters.Sum(e => e.Caster switch
             {
                 CasterType.Full => e.Level,
@@ -126,6 +121,23 @@ public static class SrdCatalog
         if (effective > 0) FullCasterSlots[Math.Min(effective, 20) - 1].CopyTo(slots, 0);
         return slots;
     }
+
+    /// <summary>The entry's caster level on its own class table (0 before its first slot).</summary>
+    private static int SingleClassCasterLevel(ClassLevel e) => e.Caster switch
+    {
+        CasterType.Full => e.Level,
+        CasterType.Half => e.Level < 2 && !RoundsUp(e) ? 0 : (e.Level + 1) / 2,
+        CasterType.Third => e.Level < 3 ? 0 : (e.Level + 2) / 3,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// The highest spell level the entry's class can learn or prepare: what it would reach as a single class, whatever
+    /// slots a multiclass character has. A pact caster uses its pact slot level (Mystic Arcanum aside). 0 means none yet.
+    /// </summary>
+    public static int MaxSpellLevel(ClassLevel e) => e.Caster == CasterType.Pact
+        ? PactSlots(e.Level).SlotLevel
+        : SingleClassCasterLevel(e) is > 0 and var level ? Math.Min(9, (level + 1) / 2) : 0;
 
     /// <summary>Artificer is a half caster that has slots from level 1 and rounds up when multiclassing.</summary>
     private static bool RoundsUp(ClassLevel e) => e.Name.Trim().Equals("Artificer", StringComparison.OrdinalIgnoreCase);

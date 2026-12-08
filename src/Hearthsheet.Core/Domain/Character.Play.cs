@@ -7,9 +7,20 @@ public sealed partial class Character
 {
     /// <summary>
     /// Applies damage: temporary HP absorb first, then current HP. Massive damage (overflow at or above
-    /// max HP) kills outright; damage while at 0 HP causes death-save failures.
+    /// max HP) kills outright; damage while at 0 HP causes death-save failures. While concentrating, the result
+    /// names the CON save DC (half the damage, at least 10), or says concentration ended at 0 HP.
     /// </summary>
     public string TakeDamage(int amount, bool critical = false)
+    {
+        var concentrating = Spellcasting.Concentration;
+        var result = ApplyDamage(amount, critical);
+        if (amount <= 0 || concentrating.Length == 0) return result;
+        if (Combat.CurrentHp > 0) return $"{result} Concentration save DC {Math.Max(10, amount / 2)} for {concentrating}.";
+        Spellcasting.Concentration = "";
+        return $"{result} Concentration on {concentrating} ended.";
+    }
+
+    private string ApplyDamage(int amount, bool critical)
     {
         if (amount <= 0) return "No damage.";
         if (CharacterRules.IsDead(this)) return "Character is dead; damage ignored.";
@@ -223,9 +234,12 @@ public sealed partial class Character
         return result;
     }
 
+    /// <summary>An incapacitating condition (or one that includes it) also ends concentration.</summary>
     public void AddCondition(Condition condition)
     {
         if (!Conditions.Contains(condition)) Conditions.Add(condition);
+        if (condition is Condition.Incapacitated or Condition.Paralyzed or Condition.Petrified or Condition.Stunned or Condition.Unconscious)
+            Spellcasting.Concentration = "";
     }
 
     public void RemoveCondition(Condition condition) => Conditions.Remove(condition);

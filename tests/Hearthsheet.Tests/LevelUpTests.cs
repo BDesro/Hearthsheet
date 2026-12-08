@@ -375,6 +375,24 @@ public class LevelUpTests
         Assert.Equal((first, second), (slots[0], slots[1]));
     }
 
+    [Theory]
+    [InlineData("Wizard", CasterType.Full, 1, 1)]
+    [InlineData("Wizard", CasterType.Full, 3, 2)]
+    [InlineData("Wizard", CasterType.Full, 17, 9)]
+    [InlineData("Wizard", CasterType.Full, 20, 9)]
+    [InlineData("Paladin", CasterType.Half, 1, 0)]
+    [InlineData("Paladin", CasterType.Half, 2, 1)]
+    [InlineData("Paladin", CasterType.Half, 5, 2)]
+    [InlineData("Paladin", CasterType.Half, 17, 5)]
+    [InlineData("Artificer", CasterType.Half, 1, 1)]
+    [InlineData("Fighter", CasterType.Third, 2, 0)]
+    [InlineData("Fighter", CasterType.Third, 7, 2)]
+    [InlineData("Fighter", CasterType.Third, 19, 4)]
+    [InlineData("Warlock", CasterType.Pact, 4, 2)]
+    [InlineData("Warlock", CasterType.Pact, 11, 5)]
+    public void MaxSpellLevel_FollowsTheClassOwnTable(string name, CasterType caster, int level, int max) =>
+        Assert.Equal(max, SrdCatalog.MaxSpellLevel(new ClassLevel { Name = name, Level = level, Caster = caster }));
+
     [Fact]
     public void SpellSlots_MulticlassArtificerRoundsUp()
     {
