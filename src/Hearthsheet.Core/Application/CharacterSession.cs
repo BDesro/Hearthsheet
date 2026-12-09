@@ -8,7 +8,8 @@ namespace Hearthsheet.Core.Application;
 /// <summary>
 /// The open character: tracks every change to the model (whichever view made it) and whether it
 /// has been saved. Views subscribe to <see cref="Changed"/> to refresh derived values.
-/// It also keeps class edits consistent: a caster type change recomputes spell slots, and renaming a class
+/// It also keeps class edits consistent: a caster type or level change, or adding or removing a class, recomputes spell
+/// slots (only those with a source, as in <see cref="CharacterFactory.RecomputeSlots"/>), and renaming a class
 /// retags the spells cast as it.
 /// </summary>
 public sealed class CharacterSession : IDisposable
@@ -45,6 +46,7 @@ public sealed class CharacterSession : IDisposable
     {
         if (e.OldItems is not null) foreach (ClassLevel entry in e.OldItems) Unwatch(entry);
         if (e.NewItems is not null) foreach (ClassLevel entry in e.NewItems) Watch(entry);
+        CharacterFactory.RecomputeSlots(Character);
     }
 
     private void Watch(ClassLevel entry)
@@ -62,7 +64,7 @@ public sealed class CharacterSession : IDisposable
     private void OnClassChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not ClassLevel entry) return;
-        if (e.PropertyName == nameof(ClassLevel.Caster)) CharacterFactory.RecomputeSlots(Character);
+        if (e.PropertyName is nameof(ClassLevel.Caster) or nameof(ClassLevel.Level)) CharacterFactory.RecomputeSlots(Character);
         if (e.PropertyName != nameof(ClassLevel.Name)) return;
 
         // A blank name is mid-edit: keep the old one so the next keystroke still finds its spells.
