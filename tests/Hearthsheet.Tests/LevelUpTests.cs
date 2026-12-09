@@ -329,6 +329,39 @@ public class LevelUpTests
     }
 
     [Fact]
+    public void Session_EditingClassLevel_RecomputesSlots()
+    {
+        var c = Wizard(3);
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        c.Spellcasting.SlotLevel(1).Expended = 4;
+        using var session = new CharacterSession(c);
+        c.Identity.Classes[1].Level = 3; // Wizard 3 / Cleric 3 = caster level 6
+        Assert.Equal([4, 3, 3], c.Spellcasting.Slots.Take(3).Select(s => s.Maximum));
+        Assert.Equal(4, c.Spellcasting.SlotLevel(1).Expended);
+    }
+
+    [Fact]
+    public void Session_RemovingClass_RecomputesSlots()
+    {
+        var c = Wizard(3);
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        using var session = new CharacterSession(c);
+        c.Identity.Classes.RemoveAt(1);
+        Assert.Equal([4, 2, 0], c.Spellcasting.Slots.Take(3).Select(s => s.Maximum));
+    }
+
+    [Fact]
+    public void Session_EditingNonCasterLevel_KeepsHandEnteredSlots()
+    {
+        var c = Fighter11();
+        c.Spellcasting.SlotLevel(1).Maximum = 2; // homebrew, no class source
+        using var session = new CharacterSession(c);
+        c.Identity.Classes[0].Level = 12;
+        Assert.Equal(2, c.Spellcasting.SlotLevel(1).Maximum);
+    }
+
+    [Fact]
     public void Session_RenamingClass_RetagsItsSpells()
     {
         var c = Wizard(3);
