@@ -329,6 +329,39 @@ public class LevelUpTests
     }
 
     [Fact]
+    public void Session_EditingClassLevel_RecomputesSlots()
+    {
+        var c = Wizard(3);
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        c.Spellcasting.SlotLevel(1).Expended = 4;
+        using var session = new CharacterSession(c);
+        c.Identity.Classes[1].Level = 3; // Wizard 3 / Cleric 3 = caster level 6
+        Assert.Equal([4, 3, 3], c.Spellcasting.Slots.Take(3).Select(s => s.Maximum));
+        Assert.Equal(4, c.Spellcasting.SlotLevel(1).Expended);
+    }
+
+    [Fact]
+    public void Session_RemovingClass_RecomputesSlots()
+    {
+        var c = Wizard(3);
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        CharacterFactory.LevelUp(c, "Cleric", new());
+        using var session = new CharacterSession(c);
+        c.Identity.Classes.RemoveAt(1);
+        Assert.Equal([4, 2, 0], c.Spellcasting.Slots.Take(3).Select(s => s.Maximum));
+    }
+
+    [Fact]
+    public void Session_EditingNonCasterLevel_KeepsHandEnteredSlots()
+    {
+        var c = Fighter11();
+        c.Spellcasting.SlotLevel(1).Maximum = 2; // homebrew, no class source
+        using var session = new CharacterSession(c);
+        c.Identity.Classes[0].Level = 12;
+        Assert.Equal(2, c.Spellcasting.SlotLevel(1).Maximum);
+    }
+
+    [Fact]
     public void Session_RenamingClass_RetagsItsSpells()
     {
         var c = Wizard(3);
@@ -374,6 +407,24 @@ public class LevelUpTests
         var slots = SrdCatalog.SpellSlots([new ClassLevel { Name = name, Level = level, Caster = CasterType.Half }]);
         Assert.Equal((first, second), (slots[0], slots[1]));
     }
+
+    [Theory]
+    [InlineData("Wizard", CasterType.Full, 1, 1)]
+    [InlineData("Wizard", CasterType.Full, 3, 2)]
+    [InlineData("Wizard", CasterType.Full, 17, 9)]
+    [InlineData("Wizard", CasterType.Full, 20, 9)]
+    [InlineData("Paladin", CasterType.Half, 1, 0)]
+    [InlineData("Paladin", CasterType.Half, 2, 1)]
+    [InlineData("Paladin", CasterType.Half, 5, 2)]
+    [InlineData("Paladin", CasterType.Half, 17, 5)]
+    [InlineData("Artificer", CasterType.Half, 1, 1)]
+    [InlineData("Fighter", CasterType.Third, 2, 0)]
+    [InlineData("Fighter", CasterType.Third, 7, 2)]
+    [InlineData("Fighter", CasterType.Third, 19, 4)]
+    [InlineData("Warlock", CasterType.Pact, 4, 2)]
+    [InlineData("Warlock", CasterType.Pact, 11, 5)]
+    public void MaxSpellLevel_FollowsTheClassOwnTable(string name, CasterType caster, int level, int max) =>
+        Assert.Equal(max, SrdCatalog.MaxSpellLevel(new ClassLevel { Name = name, Level = level, Caster = caster }));
 
     [Fact]
     public void SpellSlots_MulticlassArtificerRoundsUp()

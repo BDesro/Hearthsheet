@@ -774,7 +774,7 @@
                                         <ColumnDefinition Width="3*" /><ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Border Style="{StaticResource SheetShadedBox}" Padding="6,3" Margin="3,2">
-                                        <HeaderedContentControl Header="Ability · Save DC · Attack Bonus" Style="{StaticResource SheetField}" Margin="0">
+                                        <HeaderedContentControl Header="Ability · Save DC · Attack Bonus · Spell Levels" Style="{StaticResource SheetField}" Margin="0">
                                             <ItemsControl ItemsSource="{Binding CasterLines}" IsTabStop="False" Focusable="False" FontSize="11" />
                                         </HeaderedContentControl>
                                     </Border>
