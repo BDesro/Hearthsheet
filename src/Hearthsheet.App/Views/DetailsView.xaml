@@ -4,12 +4,25 @@
              xmlns:vm="clr-namespace:Hearthsheet.Presentation;assembly=Hearthsheet.Presentation"
              xmlns:views="clr-namespace:Hearthsheet.App.Views"
              xmlns:mvvm="clr-namespace:Hearthsheet.App.Mvvm"
-             xmlns:domain="clr-namespace:Hearthsheet.Core.Domain;assembly=Hearthsheet.Core">
+             xmlns:domain="clr-namespace:Hearthsheet.Core.Domain;assembly=Hearthsheet.Core"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
+             xmlns:cm="clr-namespace:System.ComponentModel;assembly=WindowsBase">
     <!-- Categorized editor over the same CharacterViewModel as the sheet and dashboard. -->
     <UserControl.Resources>
         <mvvm:BindingProxy x:Key="Proxy" Data="{Binding}" />
         <mvvm:ClassNameConverter x:Key="ClassName" />
         <mvvm:SubclassesConverter x:Key="Subclasses" />
+        <mvvm:SpellSectionConverter x:Key="SpellSection" />
+        <!-- Spells in two sections, cantrips first; changing a spell's level moves it. -->
+        <CollectionViewSource x:Key="SpellsBySection" Source="{Binding Data.Character.Spellcasting.Spells, Source={StaticResource Proxy}}"
+                              IsLiveGroupingRequested="True">
+            <CollectionViewSource.LiveGroupingProperties><sys:String>Level</sys:String></CollectionViewSource.LiveGroupingProperties>
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Level" Converter="{StaticResource SpellSection}">
+                    <PropertyGroupDescription.SortDescriptions><cm:SortDescription PropertyName="Name" /></PropertyGroupDescription.SortDescriptions>
+                </PropertyGroupDescription>
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
         <Style x:Key="Page" TargetType="ScrollViewer">
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
@@ -640,10 +653,26 @@
                         </StackPanel>
                     </Border>
                     <DockPanel Margin="0,8,0,6">
-                        <Button DockPanel.Dock="Right" Content="+ Add spell" Command="{Binding AddSpell}" CommandParameter="{Binding SelectedItem.Level, ElementName=SpellGrid}" />
+                        <Button DockPanel.Dock="Right" Content="+ Add spell" Command="{Binding AddSpell}" Margin="6,0,0,0">
+                            <Button.CommandParameter><sys:Int32>1</sys:Int32></Button.CommandParameter>
+                        </Button>
+                        <Button DockPanel.Dock="Right" Content="+ Add cantrip" Command="{Binding AddSpell}">
+                            <Button.CommandParameter><sys:Int32>0</sys:Int32></Button.CommandParameter>
+                        </Button>
                         <TextBlock Text="Spells" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <DataGrid x:Name="SpellGrid" ItemsSource="{Binding Character.Spellcasting.Spells}">
+                    <DataGrid x:Name="SpellGrid" ItemsSource="{Binding Source={StaticResource SpellsBySection}}">
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <!-- Rows presenter (not the default StackPanel) keeps the Name column's star width. -->
+                                <GroupStyle.Panel><ItemsPanelTemplate><DataGridRowsPresenter /></ItemsPanelTemplate></GroupStyle.Panel>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,0,4" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn EditingElementStyle="{StaticResource GridCheckEdit}" ElementStyle="{StaticResource GridCheck}" Header="Prep." Width="Auto" MinWidth="50" Binding="{Binding Prepared, UpdateSourceTrigger=PropertyChanged}" />
                             <DataGridComboBoxColumn Header="Lvl" Width="Auto" MinWidth="55" ItemsSource="{x:Static vm:Lookups.SpellLevels}" SelectedItemBinding="{Binding Level}" />

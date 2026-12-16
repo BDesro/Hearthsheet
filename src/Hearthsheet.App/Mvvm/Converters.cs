@@ -17,6 +17,16 @@ public sealed class ModifierConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>Groups spells in the Details grid: level 0 under "Cantrips", the rest under "Spells".</summary>
+public sealed class SpellSectionConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is 0 ? "Cantrips" : "Spells";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Visible when the value is true / non-null / non-zero / non-empty; "Invert" parameter flips it.</summary>
 public sealed class VisibleWhenConverter : IValueConverter
 {
