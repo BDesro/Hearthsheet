@@ -398,7 +398,10 @@
                 </div>
                 <div class="card-head">
                     <h4>Spells</h4>
-                    <button type="button" title="Adds at the level of the spell whose details are open" @onclick="() => Vm.AddSpell.Execute(_spell?.Level)">+ Add spell</button>
+                    <div>
+                        <button type="button" @onclick="() => Vm.AddSpell.Execute(0)">+ Add cantrip</button>
+                        <button type="button" @onclick="() => Vm.AddSpell.Execute(1)">+ Add spell</button>
+                    </div>
                 </div>
                 <div class="table-scroll">
                     <table class="grid">
@@ -409,8 +412,11 @@
                             }
                             <th>School</th><th>Casting time</th><th>Range</th><th>Components</th><th>Duration</th><th>Conc.</th><th>Ritual</th>
                             <th><span class="visually-hidden">Details and remove</span></th></tr></thead>
+                        @foreach (var (section, spells) in SpellSections())
+                        {
                         <tbody>
-                            @foreach (var s in C.Spellcasting.Spells)
+                            <tr class="section-row"><th colspan="@(Vm.IsMultiCaster ? 12 : 11)" scope="colgroup">@section</th></tr>
+                            @foreach (var s in spells)
                             {
                                 var name = Named(s.Name, "spell");
                                 <tr @key="s" class="@Selected(s == _spell)">
@@ -439,6 +445,7 @@
                                 </tr>
                             }
                         </tbody>
+                        }
                     </table>
                 </div>
                 @if (_spell is { } spell && C.Spellcasting.Spells.Contains(spell))
@@ -602,6 +609,12 @@
     private Item? _item;
     private Weapon? _weapon;
     private Spell? _spell;
+
+    /// <summary>Cantrips, then leveled spells; a section with no spells is left out.</summary>
+    private IEnumerable<(string, List<Spell>)> SpellSections() =>
+        new[] { ("Cantrips", C.Spellcasting.Spells.Where(s => s.Level == 0).ToList()),
+                ("Spells", C.Spellcasting.Spells.Where(s => s.Level > 0).ToList()) }
+        .Where(x => x.Item2.Count > 0);
     private Effect? _effect;
 
     [Parameter, EditorRequired] public CharacterViewModel Vm { get; set; } = null!;
