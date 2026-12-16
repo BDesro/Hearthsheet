@@ -288,7 +288,7 @@
                 break;
 
             case "Equipment":
-                <p class="hint">Carrying <strong>@Vm.CarriedWeightText</strong>. Equipped items (attuned, if they require it) apply their modifiers.</p>
+                <p class="hint">Carrying <strong>@Vm.CarriedWeightText</strong>. Equipped items (attuned, if they require it) apply their modifiers. Armor: ac, Set, its base AC, + Dexterity, Max 2 for medium armor (blank for light, None for heavy); a shield is ac Bonus 2.</p>
                 <div class="fields">
                     <label>Copper <input type="number" class="num" min="0" @bind="C.Currency.Copper" /></label>
                     <label>Silver <input type="number" class="num" min="0" @bind="C.Currency.Silver" /></label>
