@@ -9,7 +9,7 @@
 @if (Modifiers.Count > 0)
 {
     <table class="grid">
-        <thead><tr><th>Target</th><th>Kind</th><th>Value</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+        <thead><tr><th>Target</th><th>Kind</th><th>Value</th><th>+ Ability</th><th>Max</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
         <tbody>
             @foreach (var m in Modifiers)
             {
@@ -24,6 +24,16 @@
                         </select>
                     </td>
                     <td><input type="number" class="num" aria-label="Modifier value" @bind="m.Value" /></td>
+                    <td>
+                        <select aria-label="Modifier ability" value="@(m.Ability?.ToString() ?? "")"
+                                @onchange="e => m.Ability = Enum.TryParse<Ability>(e.Value as string, out var a) ? a : null">
+                            @foreach (var option in Lookups.OptionalAbilities)
+                            {
+                                <option value="@(option.Value?.ToString() ?? "")">@option.Label</option>
+                            }
+                        </select>
+                    </td>
+                    <td><input type="number" class="num" aria-label="Maximum ability bonus" @bind="m.MaxAbility" /></td>
                     <td><button type="button" class="icon" title="Remove" aria-label="Remove @m.Target modifier" @onclick="() => Vm.RemoveEntry.Execute(m)">✕</button></td>
                 </tr>
             }

@@ -152,6 +152,10 @@ public sealed class Modifier : Observable
     public string Target { get; set => Set(ref field, (value ?? "").Trim().ToLowerInvariant()); } = "";
     public ModifierKind Kind { get; set => Set(ref field, value); }
     public int Value { get; set => SetClamped(ref field, value, -100, 100); }
+    /// <summary>Adds this ability's modifier to Value, e.g. armor: ac Set 14 + Dex (max 2).</summary>
+    public Ability? Ability { get; set => Set(ref field, value); }
+    /// <summary>Caps the added ability modifier (medium armor 2); null is no cap. Ignored without an ability.</summary>
+    public int? MaxAbility { get; set => Set(ref field, value is null ? null : Math.Clamp(value.Value, 0, 100)); }
 }
 
 public sealed class Attack : Observable

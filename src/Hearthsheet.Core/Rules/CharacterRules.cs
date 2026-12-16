@@ -71,8 +71,17 @@ public static class CharacterRules
     {
         var relevant = ActiveModifiers(c).Where(m => targets.Contains(m.Target)).ToList();
         var sets = relevant.Where(m => m.Kind == ModifierKind.Set).ToList();
-        var value = sets.Count > 0 ? sets.Max(m => m.Value) : baseValue;
-        return value + relevant.Where(m => m.Kind == ModifierKind.Bonus).Sum(m => m.Value);
+        var value = sets.Count > 0 ? sets.Max(m => ModifierValue(c, m)) : baseValue;
+        return value + relevant.Where(m => m.Kind == ModifierKind.Bonus).Sum(m => ModifierValue(c, m));
+    }
+
+    /// <summary>Value plus the modifier's ability (capped at MaxAbility). Ability-score targets ignore the
+    /// ability so a score can't depend on itself.</summary>
+    public static int ModifierValue(Character c, Modifier m)
+    {
+        if (m.Ability is not { } a || m.Target.StartsWith("ability.", StringComparison.Ordinal)) return m.Value;
+        var mod = AbilityModifier(c, a);
+        return m.Value + (m.MaxAbility is { } cap ? Math.Min(mod, cap) : mod);
     }
 
     public static int AbilityScore(Character c, Ability a) =>
