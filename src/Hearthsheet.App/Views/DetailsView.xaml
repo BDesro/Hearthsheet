@@ -116,6 +116,9 @@
                         </DataGridTemplateColumn>
                         <DataGridComboBoxColumn Header="Kind" Width="Auto" MinWidth="90" ItemsSource="{x:Static vm:Lookups.ModifierKinds}" ElementStyle="{StaticResource EnumGridCell}" EditingElementStyle="{StaticResource EnumGridEdit}" SelectedItemBinding="{Binding Kind}" />
                         <DataGridTextColumn Header="Value" Width="Auto" MinWidth="70" Binding="{Binding Value}" />
+                        <DataGridComboBoxColumn Header="+ Ability" Width="Auto" MinWidth="95" ItemsSource="{x:Static vm:Lookups.OptionalAbilities}"
+                                                DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValueBinding="{Binding Ability}" />
+                        <DataGridTextColumn Header="Max" Width="Auto" MinWidth="50" Binding="{Binding MaxAbility, TargetNullValue=''}" />
                         <DataGridTemplateColumn Width="36" CellTemplate="{StaticResource RemoveCell}" />
                     </DataGrid.Columns>
                 </DataGrid>
@@ -482,7 +485,7 @@
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Equipment" />
                     <TextBlock Style="{StaticResource Hint}">
                         <Run Text="Carrying" /> <Run Text="{Binding CarriedWeightText, Mode=OneWay}" FontWeight="SemiBold" />
-                        <Run Text=". Equipped items (attuned, if they require it) apply their modifiers." />
+                        <Run Text=". Equipped items (attuned, if they require it) apply their modifiers. Armor: ac, Set, its base AC, + Dexterity, Max 2 for medium armor (blank for light, None for heavy); a shield is ac Bonus 2." />
                     </TextBlock>
                     <WrapPanel>
                         <HeaderedContentControl Header="Copper" Style="{StaticResource Field}"><TextBox Style="{StaticResource Num}" Text="{Binding Character.Currency.Copper}" AutomationProperties.Name="Copper" /></HeaderedContentControl>

@@ -125,6 +125,26 @@ public class RulesTests
     }
 
     [Fact]
+    public void Armor_IsBaseAcPlusCappedAbilityModifier()
+    {
+        var c = new Character();
+        c.Abilities.Dexterity = 18; // +4
+        var breastplate = new Item { Name = "Breastplate", Equipped = true };
+        var armor = new Modifier { Target = StatTargets.ArmorClass, Kind = ModifierKind.Set, Value = 14, Ability = Ability.Dexterity, MaxAbility = 2 };
+        breastplate.Modifiers.Add(armor);
+        c.Items.Add(breastplate);
+        Assert.Equal(16, CharacterRules.ArmorClass(c));
+
+        armor.MaxAbility = null; // light armor: full Dex
+        Assert.Equal(18, CharacterRules.ArmorClass(c));
+
+        var shield = new Item { Name = "Shield", Equipped = true };
+        shield.Modifiers.Add(new Modifier { Target = StatTargets.ArmorClass, Value = 2 });
+        c.Items.Add(shield);
+        Assert.Equal(20, CharacterRules.ArmorClass(c));
+    }
+
+    [Fact]
     public void Effects_SetOverridesBaseThenBonusesAdd()
     {
         var c = new Character();
