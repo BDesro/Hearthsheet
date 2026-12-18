@@ -191,16 +191,25 @@ public sealed class PlayViewModel : Observable
         if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
     }
 
-    /// <summary>Casts, then opens the roll dialog when the spell has an attack or damage to roll.</summary>
+    /// <summary>
+    /// A spell with an attack or damage opens the roll dialog first, where a leveled spell picks its slot level;
+    /// Done casts it at that level and logs the roll, Cancel casts nothing. Other spells cast straight away.
+    /// </summary>
     private async Task DoCastSpell(object? parameter, bool asRitual)
     {
         if (parameter is not Spell spell) return;
         _log.LogDebug("Gameplay action: {Action}", $"{(asRitual ? "Ritual" : "Cast")} {spell.Name}");
-        var (cast, message) = Character.TryCastSpell(spell, asRitual: asRitual);
-        Record(message);
-        if (!cast || (!spell.SpellAttack && string.IsNullOrWhiteSpace(spell.Damage))) return;
-        var vm = AttackRollViewModel.ForSpell(Character, spell, Random.Shared);
-        if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
+        var rolls = spell.SpellAttack || !string.IsNullOrWhiteSpace(spell.Damage);
+        var vm = rolls ? AttackRollViewModel.ForSpell(Character, spell, Random.Shared, asRitual) : null;
+        // Without a slot to pick, cast now: the cast reports a missing slot instead of a pointless roll.
+        if (vm is null || (spell.Level > 0 && !asRitual && !vm.HasCastLevels))
+        {
+            Record(Character.CastSpell(spell, asRitual: asRitual));
+            return;
+        }
+        if (!await _dialogs.AttackRollAsync(vm)) return;
+        Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual));
+        Record(vm.LogLine);
     }
 
     private async Task DoUseResource(object? parameter)

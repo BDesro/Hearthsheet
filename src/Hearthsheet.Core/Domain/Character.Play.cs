@@ -200,10 +200,7 @@ public sealed partial class Character
     /// above the requested level. Concentration spells replace any current concentration. A spell with
     /// modifiers puts them on the caster as an effect, which ends with the concentration or on a long rest.
     /// </summary>
-    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false) => TryCastSpell(spell, slotLevel, asRitual).Message;
-
-    /// <inheritdoc cref="CastSpell"/>
-    public (bool Cast, string Message) TryCastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
+    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
     {
         string result;
         if (spell.Level == 0 || (asRitual && spell.Ritual))
@@ -222,7 +219,7 @@ public sealed partial class Character
                 pact.Expended++;
                 result = $"Cast {spell.Name} using a level {pact.Level} pact slot.";
             }
-            else if (slot is null) return (false, $"No spell slot of level {minimum} or higher available for {spell.Name}.");
+            else if (slot is null) return $"No spell slot of level {minimum} or higher available for {spell.Name}.";
             else
             {
                 slot.Expended++;
@@ -249,7 +246,7 @@ public sealed partial class Character
             });
             result += $" Effect added: {spell.Name}.";
         }
-        return (true, result);
+        return result;
     }
 
     /// <summary>Stops concentrating and ends the effect the concentrated spell put on the caster. Returns the spell's name.</summary>

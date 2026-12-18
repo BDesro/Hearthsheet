@@ -279,6 +279,8 @@ public sealed class Spell : Observable
     public string Class { get; set => Set(ref field, value ?? ""); } = "";
     /// <summary>Dice rolled on a cast, e.g. "8d6 fire" or "3d4 + 3 force".</summary>
     public string Damage { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>Dice added per slot level above the spell's, e.g. "1d6" for Fireball; untyped joins the first damage type.</summary>
+    public string UpcastDamage { get; set => Set(ref field, value ?? ""); } = "";
     /// <summary>Casting rolls a spell attack (d20 + spell attack bonus).</summary>
     public bool SpellAttack { get; set => Set(ref field, value); }
     /// <summary>The saving throw targets make against the spell save DC; null is none.</summary>

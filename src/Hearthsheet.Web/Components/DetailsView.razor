@@ -454,10 +454,11 @@
                         <h4>@Named(spell.Name, "Spell")</h4>
                         <label>Description <textarea rows="6" @bind="spell.Description"></textarea></label>
                         <label>At higher levels <textarea rows="3" @bind="spell.HigherLevels"></textarea></label>
-                        <p class="hint">When cast from Play: damage dice open the roll dialog (e.g. 8d6 fire), and modifiers go on you as an effect
-                            until concentration ends or a long rest.</p>
+                        <p class="hint">When cast from Play: damage dice open the roll dialog (e.g. 8d6 fire, + 1d6 per slot level), where you pick
+                            the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest.</p>
                         <div class="chips">
                             <label>Damage <input class="dice" @bind="spell.Damage" /></label>
+                            <label>+ per slot level <input class="dice" aria-label="Extra damage per slot level above the spell's" @bind="spell.UpcastDamage" /></label>
                             <label class="inline"><input type="checkbox" @bind="spell.SpellAttack" /> Spell attack</label>
                             <label>Save @AbilitySelect(spell.Save, a => spell.Save = a, $"{spell.Name} saving throw")</label>
                         </div>

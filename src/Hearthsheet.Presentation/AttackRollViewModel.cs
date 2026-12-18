@@ -71,9 +71,10 @@ public sealed class DamageBox : Observable
 public sealed class AttackRollViewModel : Observable
 {
     private readonly Random _random;
-    private readonly IReadOnlyList<DamagePart>? _baseParts;
-    private readonly List<DamageBox> _boxes = [];
-    private readonly List<int> _boxPartIndex = [];
+    private readonly Func<int, IReadOnlyList<DamagePart>?> _partsAt;
+    private IReadOnlyList<DamagePart>? _baseParts;
+    private List<DamageBox> _boxes = [];
+    private List<int> _boxPartIndex = [];
     private bool _critical;
     private bool _automaticCrit;
     private bool _manualCrit;
@@ -81,20 +82,24 @@ public sealed class AttackRollViewModel : Observable
 
     public AttackRollViewModel(Character c, Attack attack, Random random)
         : this(new AttackRow(c, attack).DisplayName, CharacterRules.AttackBonus(c, attack), true, "",
-            CharacterRules.DamageRoll(c, attack), CharacterRules.DamageParts(c, attack), random)
+            CharacterRules.DamageRoll(c, attack), _ => CharacterRules.DamageParts(c, attack), [], random)
     {
     }
 
-    /// <summary>A cast spell: the d20 only for a spell attack, the save DC for a saving-throw spell.</summary>
-    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random)
+    /// <summary>
+    /// A spell: the d20 only for a spell attack, the save DC for a saving-throw spell. A leveled spell cast with a slot
+    /// offers the available slot levels (<see cref="CastLevels"/>) and scales its damage to the one picked.
+    /// </summary>
+    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random, bool asRitual = false)
     {
         var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
-        IReadOnlyList<DamagePart>? parts = string.IsNullOrWhiteSpace(spell.Damage) ? [] : DamageText.TryParse(spell.Damage);
-        return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage, parts, random);
+        IReadOnlyList<int> levels = asRitual ? [] : CharacterRules.CastLevels(c, spell);
+        return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
+            level => CharacterRules.SpellDamageParts(c, spell, level), levels, random);
     }
 
     private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
-        string rawDamage, IReadOnlyList<DamagePart>? parts, Random random)
+        string rawDamage, Func<int, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random)
     {
         _random = random;
         Name = name;
@@ -103,18 +108,44 @@ public sealed class AttackRollViewModel : Observable
         SaveText = saveText;
         BonusText = hasAttackRoll ? CharacterRules.FormatModifier(AttackBonus) : "";
         RawDamage = rawDamage;
-
-        // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
-        _baseParts = parts?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
-        if (_baseParts is not null)
-            for (var i = 0; i < _baseParts.Count; i++)
-                if (_baseParts[i].Dice.Count > 0)
-                {
-                    _boxes.Add(new DamageBox(_baseParts[i], Changed));
-                    _boxPartIndex.Add(i);
-                }
-
+        _partsAt = partsAt;
+        CastLevels = castLevels;
+        CastLevel = castLevels.Count > 0 ? castLevels[0] : 0;
+        LoadParts();
         RollForMe = new RelayCommand(DoRollForMe);
+    }
+
+    /// <summary>Slot levels to pick from; empty when nothing is picked (attacks, cantrips, rituals).</summary>
+    public IReadOnlyList<int> CastLevels { get; }
+    public bool HasCastLevels => CastLevels.Count > 0;
+
+    /// <summary>The slot level the spell is cast with; changing it rescales the damage and clears the damage rolls.</summary>
+    public int CastLevel
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            LoadParts();
+            Raise(nameof(Boxes));
+            Changed();
+        }
+    }
+
+    private void LoadParts()
+    {
+        // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
+        _baseParts = _partsAt(CastLevel)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
+        _boxes = [];
+        _boxPartIndex = [];
+        if (_baseParts is null) return;
+        var parts = CurrentParts();
+        for (var i = 0; i < parts.Count; i++)
+            if (parts[i].Dice.Count > 0)
+            {
+                _boxes.Add(new DamageBox(parts[i], Changed));
+                _boxPartIndex.Add(i);
+            }
     }
 
     public string Name { get; }

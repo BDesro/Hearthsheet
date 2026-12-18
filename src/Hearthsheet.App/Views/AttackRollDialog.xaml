@@ -9,6 +9,10 @@
         <TextBlock Style="{StaticResource Hint}"
                    Text="Roll your physical dice and type them in, or let the app roll whatever is still empty." />
 
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding HasCastLevels, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="Cast at level" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox Width="60" ItemsSource="{Binding CastLevels}" SelectedItem="{Binding CastLevel}" AutomationProperties.Name="Cast at slot level" />
+        </StackPanel>
         <TextBlock Margin="0,0,0,10" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Text="{Binding SaveText}"
                    Visibility="{Binding SaveText, Converter={StaticResource VisibleWhen}}" />
         <StackPanel Visibility="{Binding HasAttackRoll, Converter={StaticResource VisibleWhen}}">

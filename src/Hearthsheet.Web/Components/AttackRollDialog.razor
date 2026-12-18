@@ -9,6 +9,17 @@
     <h2 id="dialog-title">@Vm.Name <span class="muted">@Vm.BonusText</span></h2>
     <p class="hint">Roll your physical dice and type them in, or let the app roll whatever is still empty.</p>
 
+    @if (Vm.HasCastLevels)
+    {
+        <label>Cast at level
+            <select value="@Vm.CastLevel" @onchange="e => Vm.CastLevel = int.Parse((string)e.Value!)">
+                @foreach (var level in Vm.CastLevels)
+                {
+                    <option value="@level">@level</option>
+                }
+            </select>
+        </label>
+    }
     @if (Vm.SaveText.Length > 0)
     {
         <p><strong>@Vm.SaveText</strong></p>

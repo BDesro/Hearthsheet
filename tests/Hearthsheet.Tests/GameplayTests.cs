@@ -352,7 +352,7 @@ public class GameplayTests
         var c = Fighter();
         var armor = new Spell { Name = "Mage Armor", Level = 1 };
         armor.Modifiers.Add(new Modifier { Target = StatTargets.ArmorClass, Kind = ModifierKind.Set, Value = 13, Ability = Ability.Dexterity });
-        Assert.False(c.TryCastSpell(armor).Cast);
+        Assert.StartsWith("No spell slot", c.CastSpell(armor));
         Assert.Empty(c.Effects);
     }
 

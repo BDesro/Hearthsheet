@@ -356,4 +356,33 @@ public class AttackRollViewModelTests
         Assert.True(vm.IsComplete);
         Assert.Matches(@"^Fireball: \d+ fire, DC 13 Dexterity save$", vm.LogLine);
     }
+
+    [Theory]
+    [InlineData(4, "1d10 fire")]
+    [InlineData(5, "2d10 fire")]
+    [InlineData(17, "4d10 fire")]
+    public void Cantrip_DiceScaleWithCharacterLevel(int level, string label)
+    {
+        var c = new Character();
+        c.Identity.Classes[0].Level = level;
+        var vm = AttackRollViewModel.ForSpell(c, new Spell { Name = "Fire Bolt", Damage = "1d10 fire", SpellAttack = true }, new Random(1));
+        Assert.False(vm.HasCastLevels);
+        Assert.Equal(label, Assert.Single(vm.Boxes).Label);
+    }
+
+    [Fact]
+    public void Upcast_OffersAvailableSlots_AndAddsDicePerLevel()
+    {
+        var c = new Character();
+        c.Spellcasting.SlotLevel(3).Maximum = 1;
+        c.Spellcasting.SlotLevel(5).Maximum = 1;
+        c.Spellcasting.SlotLevel(2).Maximum = 1; // below the spell: not offered
+        var fireball = new Spell { Name = "Fireball", Level = 3, Damage = "8d6 fire", UpcastDamage = "1d6", Save = Ability.Dexterity };
+        var vm = AttackRollViewModel.ForSpell(c, fireball, new Random(1));
+
+        Assert.Equal([3, 5], vm.CastLevels);
+        Assert.Equal("8d6 fire", Assert.Single(vm.Boxes).Label);
+        vm.CastLevel = 5;
+        Assert.Equal("10d6 fire", Assert.Single(vm.Boxes).Label);
+    }
 }
