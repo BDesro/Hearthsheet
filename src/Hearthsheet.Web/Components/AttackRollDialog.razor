@@ -90,6 +90,11 @@
         }
     }
 
+    @if (Vm.IsHealing)
+    {
+        <label class="inline"><input type="checkbox" checked="@Vm.ApplyToSelf" @onchange="e => Vm.ApplyToSelf = (bool)(e.Value ?? false)" />
+            Heal me by the total</label>
+    }
     <p role="status" class="attack-totals"><strong>@Vm.TotalsText</strong></p>
 
     <div class="dialog-buttons">

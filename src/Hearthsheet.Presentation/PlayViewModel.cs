@@ -210,6 +210,7 @@ public sealed class PlayViewModel : Observable
         if (!await _dialogs.AttackRollAsync(vm)) return;
         Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual));
         Record(vm.LogLine);
+        if (vm is { IsHealing: true, ApplyToSelf: true, Total: { } healed }) Record(Character.Heal(healed));
     }
 
     private async Task DoUseResource(object? parameter)

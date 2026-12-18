@@ -711,12 +711,16 @@
                             <TextBox Style="{StaticResource MultilineBox}" Text="{Binding SelectedItem.HigherLevels, ElementName=SpellGrid}" AutomationProperties.Name="Higher level casting" />
                         </HeaderedContentControl>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,4"
-                                   Text="When cast from Play: damage dice open the roll dialog (e.g. 8d6 fire, + 1d6 per slot level), where you pick the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest." />
+                                   Text="When cast from Play: damage or healing dice open the roll dialog (e.g. 8d6 fire, + 1d6 per slot level), where you pick the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest." />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <TextBlock Text="Damage" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Damage or healing" VerticalAlignment="Center" Margin="0,0,6,0" />
                             <TextBox Width="160" Text="{Binding SelectedItem.Damage, ElementName=SpellGrid}" AutomationProperties.Name="Spell damage" />
                             <TextBlock Text="+ per slot level" VerticalAlignment="Center" Margin="12,0,6,0" />
                             <TextBox Width="70" Text="{Binding SelectedItem.UpcastDamage, ElementName=SpellGrid}" AutomationProperties.Name="Extra damage per slot level above the spell's" />
+                            <CheckBox Content="+ ability mod." Margin="12,0,0,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SelectedItem.AddAbilityModifier, ElementName=SpellGrid}" AutomationProperties.Name="Add spellcasting ability modifier" />
+                            <CheckBox Content="Heals" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SelectedItem.Healing, ElementName=SpellGrid}" AutomationProperties.Name="Spell heals instead of damaging" />
                             <CheckBox Content="Spell attack" Margin="16,0,0,0" VerticalAlignment="Center"
                                       IsChecked="{Binding SelectedItem.SpellAttack, ElementName=SpellGrid}" AutomationProperties.Name="Spell attack roll" />
                             <TextBlock Text="Save" VerticalAlignment="Center" Margin="16,0,6,0" />

@@ -385,4 +385,21 @@ public class AttackRollViewModelTests
         vm.CastLevel = 5;
         Assert.Equal("10d6 fire", Assert.Single(vm.Boxes).Label);
     }
+
+    [Fact]
+    public void HealingSpell_AddsModifier_LabelsHealing_AndTotals()
+    {
+        var c = new Character();
+        c.Identity.Classes[0].SpellcastingAbility = Ability.Wisdom;
+        c.Abilities.Wisdom = 16;
+        c.Spellcasting.SlotLevel(2).Maximum = 1;
+        var cure = new Spell { Name = "Cure Wounds", Level = 1, Damage = "1d8", UpcastDamage = "1d8", Healing = true, AddAbilityModifier = true };
+        var vm = AttackRollViewModel.ForSpell(c, cure, new Random(1));
+
+        Assert.Equal("2d8 + 3 healing", Assert.Single(vm.Boxes).Label); // only a level 2 slot left
+        Assert.Null(vm.Total);
+        vm.Boxes[0].Input = "9";
+        Assert.Equal(12, vm.Total);
+        Assert.Equal("Cure Wounds: 12 healing", vm.LogLine);
+    }
 }

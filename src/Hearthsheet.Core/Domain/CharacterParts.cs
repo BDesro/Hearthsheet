@@ -281,6 +281,10 @@ public sealed class Spell : Observable
     public string Damage { get; set => Set(ref field, value ?? ""); } = "";
     /// <summary>Dice added per slot level above the spell's, e.g. "1d6" for Fireball; untyped joins the first damage type.</summary>
     public string UpcastDamage { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>The dice are healing (Cure Wounds, Healing Word), not damage.</summary>
+    public bool Healing { get; set => Set(ref field, value); }
+    /// <summary>Adds the spellcasting ability modifier to the roll (1d8 + modifier).</summary>
+    public bool AddAbilityModifier { get; set => Set(ref field, value); }
     /// <summary>Casting rolls a spell attack (d20 + spell attack bonus).</summary>
     public bool SpellAttack { get; set => Set(ref field, value); }
     /// <summary>The saving throw targets make against the spell save DC; null is none.</summary>

@@ -95,12 +95,15 @@ public sealed class AttackRollViewModel : Observable
         var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
         IReadOnlyList<int> levels = asRitual ? [] : CharacterRules.CastLevels(c, spell);
         return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
-            level => CharacterRules.SpellDamageParts(c, spell, level), levels, random);
+            level => CharacterRules.SpellDamageParts(c, spell, level), levels, random, spell.Healing);
     }
 
     private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
-        string rawDamage, Func<int, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random)
+        string rawDamage, Func<int, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random,
+        bool isHealing = false)
     {
+        IsHealing = isHealing;
+        _untyped = isHealing ? "healing" : "damage";
         _random = random;
         Name = name;
         AttackBonus = attackBonus;
@@ -117,6 +120,16 @@ public sealed class AttackRollViewModel : Observable
 
     /// <summary>Slot levels to pick from; empty when nothing is picked (attacks, cantrips, rituals).</summary>
     public IReadOnlyList<int> CastLevels { get; }
+
+    /// <summary>A healing spell: the dice are healing, and the total can be applied to this character.</summary>
+    public bool IsHealing { get; }
+    private readonly string _untyped;
+
+    /// <summary>For a healing spell, Done also heals this character by <see cref="Total"/>.</summary>
+    public bool ApplyToSelf { get; set => Set(ref field, value); }
+
+    /// <summary>The sum of every rolled part, once all of them are in; null until then.</summary>
+    public int? Total => IsComplete && HasStructuredDamage && D20Used() != 1 ? Totals().Sum(t => t.Total) : null;
     public bool HasCastLevels => CastLevels.Count > 0;
 
     /// <summary>The slot level the spell is cast with; changing it rescales the damage and clears the damage rolls.</summary>
@@ -143,7 +156,7 @@ public sealed class AttackRollViewModel : Observable
         for (var i = 0; i < parts.Count; i++)
             if (parts[i].Dice.Count > 0)
             {
-                _boxes.Add(new DamageBox(parts[i], Changed));
+                _boxes.Add(new DamageBox(parts[i], Changed, _untyped));
                 _boxPartIndex.Add(i);
             }
     }
@@ -236,7 +249,7 @@ public sealed class AttackRollViewModel : Observable
         {
             var totals = Totals();
             return totals.Count == 0 ? "" : string.Join(" · ",
-                totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : "damage")} {t.Total}")
+                totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : _untyped)} {t.Total}")
                     .Append($"Total {totals.Sum(t => t.Total)}"));
         }
     }
@@ -265,7 +278,7 @@ public sealed class AttackRollViewModel : Observable
             if (HasStructuredDamage)
             {
                 var totals = Totals();
-                if (totals.Count > 0) pieces.Add(string.Join(" + ", totals.Select(t => $"{t.Total} {(t.Type.Length > 0 ? t.Type : "damage")}")));
+                if (totals.Count > 0) pieces.Add(string.Join(" + ", totals.Select(t => $"{t.Total} {(t.Type.Length > 0 ? t.Type : _untyped)}")));
             }
             else if (FallbackValue is { } f) pieces.Add($"{f} damage");
             if (SaveText.Length > 0) pieces.Add(SaveText);
@@ -323,6 +336,7 @@ public sealed class AttackRollViewModel : Observable
         Raise(nameof(ToHitText));
         Raise(nameof(TotalsText));
         Raise(nameof(IsComplete));
+        Raise(nameof(Total));
         Raise(nameof(LogLine));
     }
 

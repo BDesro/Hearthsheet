@@ -175,9 +175,18 @@ public static class CharacterRules
 
     /// <summary>
     /// The spell's damage when cast at <paramref name="castLevel"/>: cantrip dice multiplied by <see cref="CantripTier"/>,
-    /// <see cref="Spell.UpcastDamage"/> added once per level above the spell's. Null when the damage text isn't plain dice.
+    /// <see cref="Spell.UpcastDamage"/> added once per level above the spell's, then the spellcasting ability modifier
+    /// when <see cref="Spell.AddAbilityModifier"/>. Null when the damage text isn't plain dice.
     /// </summary>
     public static IReadOnlyList<DamagePart>? SpellDamageParts(Character c, Spell spell, int castLevel)
+    {
+        if (ScaledSpellDice(c, spell, castLevel) is not { } parts) return null;
+        if (!spell.AddAbilityModifier || CasterFor(c, spell)?.SpellcastingAbility is not { } a) return parts;
+        var mod = AbilityModifier(c, a);
+        return parts.Count == 0 ? [new DamagePart("", [], mod)] : [parts[0] with { Flat = parts[0].Flat + mod }, .. parts.Skip(1)];
+    }
+
+    private static IReadOnlyList<DamagePart>? ScaledSpellDice(Character c, Spell spell, int castLevel)
     {
         if (DamageText.TryParse(spell.Damage) is not { } parts) return null;
         if (spell.Level == 0)
