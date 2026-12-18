@@ -711,7 +711,7 @@
                             <TextBox Style="{StaticResource MultilineBox}" Text="{Binding SelectedItem.HigherLevels, ElementName=SpellGrid}" AutomationProperties.Name="Higher level casting" />
                         </HeaderedContentControl>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,4"
-                                   Text="When cast from Play: damage or healing dice open the roll dialog (e.g. 8d6 fire, + 1d6 per slot level), where you pick the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest." />
+                                   Text="When cast from Play: damage or healing dice open the roll dialog (e.g. 8d6 fire + 1d6 per slot level, or a flat 70 for Heal), where you pick the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest." />
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="Damage or healing" VerticalAlignment="Center" Margin="0,0,6,0" />
                             <TextBox Width="160" Text="{Binding SelectedItem.Damage, ElementName=SpellGrid}" AutomationProperties.Name="Spell damage" />

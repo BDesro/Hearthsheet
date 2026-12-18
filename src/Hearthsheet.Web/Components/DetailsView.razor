@@ -454,7 +454,7 @@
                         <h4>@Named(spell.Name, "Spell")</h4>
                         <label>Description <textarea rows="6" @bind="spell.Description"></textarea></label>
                         <label>At higher levels <textarea rows="3" @bind="spell.HigherLevels"></textarea></label>
-                        <p class="hint">When cast from Play: damage or healing dice open the roll dialog (e.g. 8d6 fire, + 1d6 per slot level), where you pick
+                        <p class="hint">When cast from Play: damage or healing dice open the roll dialog (e.g. 8d6 fire + 1d6 per slot level, or a flat 70 for Heal), where you pick
                             the slot level; cantrip dice scale with character level. Modifiers go on you as an effect until concentration ends or a long rest.</p>
                         <div class="chips">
                             <label>Damage or healing <input class="dice" @bind="spell.Damage" /></label>

@@ -402,4 +402,18 @@ public class AttackRollViewModelTests
         Assert.Equal(12, vm.Total);
         Assert.Equal("Cure Wounds: 12 healing", vm.LogLine);
     }
+
+    [Fact]
+    public void FlatHealing_NeedsNoRoll_AndUpcastsByTheFlatAmount()
+    {
+        var c = new Character();
+        c.Spellcasting.SlotLevel(7).Maximum = 1;
+        var heal = new Spell { Name = "Heal", Level = 6, Damage = "70", UpcastDamage = "10", Healing = true };
+        var vm = AttackRollViewModel.ForSpell(c, heal, new Random(1));
+
+        Assert.Empty(vm.Boxes);
+        Assert.True(vm.IsComplete);
+        Assert.Equal(80, vm.Total);
+        Assert.Equal("Heal: 80 healing", vm.LogLine);
+    }
 }
