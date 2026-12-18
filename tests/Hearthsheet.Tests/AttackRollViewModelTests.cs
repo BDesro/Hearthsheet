@@ -340,4 +340,80 @@ public class AttackRollViewModelTests
         Assert.Equal("Piercing 5 · Total 5", vm.TotalsText);
         Assert.Equal("Poke: 5 piercing", vm.LogLine);
     }
+
+    [Fact]
+    public void SaveSpell_HasNoD20_AndLogsDamageWithTheDc()
+    {
+        var c = new Character();
+        c.Identity.Classes[0].SpellcastingAbility = Ability.Intelligence;
+        c.Abilities.Intelligence = 16;
+        var fireball = new Spell { Name = "Fireball", Level = 3, Damage = "8d6 fire", Save = Ability.Dexterity };
+        var vm = AttackRollViewModel.ForSpell(c, fireball, new Random(1));
+
+        Assert.False(vm.HasAttackRoll);
+        vm.RollForMe.Execute(null);
+        Assert.Equal("", vm.D20First);
+        Assert.True(vm.IsComplete);
+        Assert.Matches(@"^Fireball: \d+ fire, DC 13 Dexterity save$", vm.LogLine);
+    }
+
+    [Theory]
+    [InlineData(4, "1d10 fire")]
+    [InlineData(5, "2d10 fire")]
+    [InlineData(17, "4d10 fire")]
+    public void Cantrip_DiceScaleWithCharacterLevel(int level, string label)
+    {
+        var c = new Character();
+        c.Identity.Classes[0].Level = level;
+        var vm = AttackRollViewModel.ForSpell(c, new Spell { Name = "Fire Bolt", Damage = "1d10 fire", SpellAttack = true }, new Random(1));
+        Assert.False(vm.HasCastLevels);
+        Assert.Equal(label, Assert.Single(vm.Boxes).Label);
+    }
+
+    [Fact]
+    public void Upcast_OffersAvailableSlots_AndAddsDicePerLevel()
+    {
+        var c = new Character();
+        c.Spellcasting.SlotLevel(3).Maximum = 1;
+        c.Spellcasting.SlotLevel(5).Maximum = 1;
+        c.Spellcasting.SlotLevel(2).Maximum = 1; // below the spell: not offered
+        var fireball = new Spell { Name = "Fireball", Level = 3, Damage = "8d6 fire", UpcastDamage = "1d6", Save = Ability.Dexterity };
+        var vm = AttackRollViewModel.ForSpell(c, fireball, new Random(1));
+
+        Assert.Equal([3, 5], vm.CastLevels);
+        Assert.Equal("8d6 fire", Assert.Single(vm.Boxes).Label);
+        vm.CastLevel = 5;
+        Assert.Equal("10d6 fire", Assert.Single(vm.Boxes).Label);
+    }
+
+    [Fact]
+    public void HealingSpell_AddsModifier_LabelsHealing_AndTotals()
+    {
+        var c = new Character();
+        c.Identity.Classes[0].SpellcastingAbility = Ability.Wisdom;
+        c.Abilities.Wisdom = 16;
+        c.Spellcasting.SlotLevel(2).Maximum = 1;
+        var cure = new Spell { Name = "Cure Wounds", Level = 1, Damage = "1d8", UpcastDamage = "1d8", Healing = true, AddAbilityModifier = true };
+        var vm = AttackRollViewModel.ForSpell(c, cure, new Random(1));
+
+        Assert.Equal("2d8 + 3 healing", Assert.Single(vm.Boxes).Label); // only a level 2 slot left
+        Assert.Null(vm.Total);
+        vm.Boxes[0].Input = "9";
+        Assert.Equal(12, vm.Total);
+        Assert.Equal("Cure Wounds: 12 healing", vm.LogLine);
+    }
+
+    [Fact]
+    public void FlatHealing_NeedsNoRoll_AndUpcastsByTheFlatAmount()
+    {
+        var c = new Character();
+        c.Spellcasting.SlotLevel(7).Maximum = 1;
+        var heal = new Spell { Name = "Heal", Level = 6, Damage = "70", UpcastDamage = "10", Healing = true };
+        var vm = AttackRollViewModel.ForSpell(c, heal, new Random(1));
+
+        Assert.Empty(vm.Boxes);
+        Assert.True(vm.IsComplete);
+        Assert.Equal(80, vm.Total);
+        Assert.Equal("Heal: 80 healing", vm.LogLine);
+    }
 }

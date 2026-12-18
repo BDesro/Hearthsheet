@@ -328,6 +328,35 @@ public class GameplayTests
     }
 
     [Fact]
+    public void CastSpell_WithModifiers_AddsEffect_EndedWithConcentration()
+    {
+        var c = Fighter();
+        c.Spellcasting.SlotLevel(1).Maximum = 2;
+        var shield = new Spell { Name = "Shield of Faith", Level = 1, Concentration = true };
+        shield.Modifiers.Add(new Modifier { Target = StatTargets.ArmorClass, Value = 2 });
+        var baseAc = CharacterRules.ArmorClass(c);
+
+        c.CastSpell(shield);
+        c.CastSpell(shield); // recast refreshes, doesn't stack
+        Assert.Single(c.Effects);
+        Assert.Equal(baseAc + 2, CharacterRules.ArmorClass(c));
+
+        c.TakeDamage(25); // to 0 HP: concentration ends, and the effect with it
+        Assert.Empty(c.Effects);
+        Assert.Equal(baseAc, CharacterRules.ArmorClass(c));
+    }
+
+    [Fact]
+    public void CastSpell_WithNoSlot_AddsNoEffect()
+    {
+        var c = Fighter();
+        var armor = new Spell { Name = "Mage Armor", Level = 1 };
+        armor.Modifiers.Add(new Modifier { Target = StatTargets.ArmorClass, Kind = ModifierKind.Set, Value = 13, Ability = Ability.Dexterity });
+        Assert.StartsWith("No spell slot", c.CastSpell(armor));
+        Assert.Empty(c.Effects);
+    }
+
+    [Fact]
     public void CastSpell_CantripAndRitualAreFree()
     {
         var c = Fighter();

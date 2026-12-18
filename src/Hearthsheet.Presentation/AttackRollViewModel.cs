@@ -71,38 +71,103 @@ public sealed class DamageBox : Observable
 public sealed class AttackRollViewModel : Observable
 {
     private readonly Random _random;
-    private readonly IReadOnlyList<DamagePart>? _baseParts;
-    private readonly List<DamageBox> _boxes = [];
-    private readonly List<int> _boxPartIndex = [];
+    private readonly Func<int, IReadOnlyList<DamagePart>?> _partsAt;
+    private IReadOnlyList<DamagePart>? _baseParts;
+    private List<DamageBox> _boxes = [];
+    private List<int> _boxPartIndex = [];
     private bool _critical;
     private bool _automaticCrit;
     private bool _manualCrit;
     private int? _lastUsed;
 
     public AttackRollViewModel(Character c, Attack attack, Random random)
+        : this(new AttackRow(c, attack).DisplayName, CharacterRules.AttackBonus(c, attack), true, "",
+            CharacterRules.DamageRoll(c, attack), _ => CharacterRules.DamageParts(c, attack), [], random)
     {
+    }
+
+    /// <summary>
+    /// A spell: the d20 only for a spell attack, the save DC for a saving-throw spell. A leveled spell cast with a slot
+    /// offers the available slot levels (<see cref="CastLevels"/>) and scales its damage to the one picked.
+    /// </summary>
+    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random, bool asRitual = false)
+    {
+        var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
+        IReadOnlyList<int> levels = asRitual ? [] : CharacterRules.CastLevels(c, spell);
+        return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
+            level => CharacterRules.SpellDamageParts(c, spell, level), levels, random, spell.Healing);
+    }
+
+    private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
+        string rawDamage, Func<int, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random,
+        bool isHealing = false)
+    {
+        IsHealing = isHealing;
+        _untyped = isHealing ? "healing" : "damage";
         _random = random;
-        Name = new AttackRow(c, attack).DisplayName;
-        AttackBonus = CharacterRules.AttackBonus(c, attack);
-        BonusText = CharacterRules.FormatModifier(AttackBonus);
-        RawDamage = CharacterRules.DamageRoll(c, attack);
-
-        // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
-        _baseParts = CharacterRules.DamageParts(c, attack)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
-        if (_baseParts is not null)
-            for (var i = 0; i < _baseParts.Count; i++)
-                if (_baseParts[i].Dice.Count > 0)
-                {
-                    _boxes.Add(new DamageBox(_baseParts[i], Changed));
-                    _boxPartIndex.Add(i);
-                }
-
+        Name = name;
+        AttackBonus = attackBonus;
+        HasAttackRoll = hasAttackRoll;
+        SaveText = saveText;
+        BonusText = hasAttackRoll ? CharacterRules.FormatModifier(AttackBonus) : "";
+        RawDamage = rawDamage;
+        _partsAt = partsAt;
+        CastLevels = castLevels;
+        CastLevel = castLevels.Count > 0 ? castLevels[0] : 0;
+        LoadParts();
         RollForMe = new RelayCommand(DoRollForMe);
+    }
+
+    /// <summary>Slot levels to pick from; empty when nothing is picked (attacks, cantrips, rituals).</summary>
+    public IReadOnlyList<int> CastLevels { get; }
+
+    /// <summary>A healing spell: the dice are healing, and the total can be applied to this character.</summary>
+    public bool IsHealing { get; }
+    private readonly string _untyped;
+
+    /// <summary>For a healing spell, Done also heals this character by <see cref="Total"/>.</summary>
+    public bool ApplyToSelf { get; set => Set(ref field, value); }
+
+    /// <summary>The sum of every rolled part, once all of them are in; null until then.</summary>
+    public int? Total => IsComplete && HasStructuredDamage && D20Used() != 1 ? Totals().Sum(t => t.Total) : null;
+    public bool HasCastLevels => CastLevels.Count > 0;
+
+    /// <summary>The slot level the spell is cast with; changing it rescales the damage and clears the damage rolls.</summary>
+    public int CastLevel
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            LoadParts();
+            Raise(nameof(Boxes));
+            Changed();
+        }
+    }
+
+    private void LoadParts()
+    {
+        // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
+        _baseParts = _partsAt(CastLevel)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
+        _boxes = [];
+        _boxPartIndex = [];
+        if (_baseParts is null) return;
+        var parts = CurrentParts();
+        for (var i = 0; i < parts.Count; i++)
+            if (parts[i].Dice.Count > 0)
+            {
+                _boxes.Add(new DamageBox(parts[i], Changed, _untyped));
+                _boxPartIndex.Add(i);
+            }
     }
 
     public string Name { get; }
     public int AttackBonus { get; }
     public string BonusText { get; }
+    /// <summary>False for a spell with no attack roll: no d20, no crit.</summary>
+    public bool HasAttackRoll { get; }
+    /// <summary>E.g. "DC 15 Dexterity save"; empty when targets don't save.</summary>
+    public string SaveText { get; }
 
     public RollMode Mode
     {
@@ -184,7 +249,7 @@ public sealed class AttackRollViewModel : Observable
         {
             var totals = Totals();
             return totals.Count == 0 ? "" : string.Join(" · ",
-                totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : "damage")} {t.Total}")
+                totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : _untyped)} {t.Total}")
                     .Append($"Total {totals.Sum(t => t.Total)}"));
         }
     }
@@ -213,9 +278,10 @@ public sealed class AttackRollViewModel : Observable
             if (HasStructuredDamage)
             {
                 var totals = Totals();
-                if (totals.Count > 0) pieces.Add(string.Join(" + ", totals.Select(t => $"{t.Total} {(t.Type.Length > 0 ? t.Type : "damage")}")));
+                if (totals.Count > 0) pieces.Add(string.Join(" + ", totals.Select(t => $"{t.Total} {(t.Type.Length > 0 ? t.Type : _untyped)}")));
             }
             else if (FallbackValue is { } f) pieces.Add($"{f} damage");
+            if (SaveText.Length > 0) pieces.Add(SaveText);
             var line = pieces.Count == 0 ? $"{Name}: no roll" : $"{Name}: {string.Join(", ", pieces)}";
             return IsComplete ? line : line + " (partial)";
         }
@@ -270,14 +336,15 @@ public sealed class AttackRollViewModel : Observable
         Raise(nameof(ToHitText));
         Raise(nameof(TotalsText));
         Raise(nameof(IsComplete));
+        Raise(nameof(Total));
         Raise(nameof(LogLine));
     }
 
     /// <summary>Rolls the d20s first so a natural 20 doubles the dice before they are rolled.</summary>
     private void DoRollForMe()
     {
-        if (Parse20(D20First) is null) D20First = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
-        if (HasSecondD20 && Parse20(D20Second) is null) D20Second = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
+        if (HasAttackRoll && Parse20(D20First) is null) D20First = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
+        if (HasAttackRoll && HasSecondD20 && Parse20(D20Second) is null) D20Second = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
         foreach (var box in _boxes.Where(b => b.Value is null))
             box.Input = AttackMath.RollDice(box.Part, _random).ToString(CultureInfo.InvariantCulture);
     }

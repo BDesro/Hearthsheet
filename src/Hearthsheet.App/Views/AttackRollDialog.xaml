@@ -1,7 +1,7 @@
 <Window x:Class="Hearthsheet.App.Views.AttackRollDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Attack roll" Style="{StaticResource AppWindow}" SizeToContent="WidthAndHeight"
+        Title="Roll" Style="{StaticResource AppWindow}" SizeToContent="WidthAndHeight"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FocusManager.FocusedElement="{Binding ElementName=FirstD20Box}">
     <StackPanel Margin="22,18" Width="420">
@@ -9,6 +9,13 @@
         <TextBlock Style="{StaticResource Hint}"
                    Text="Roll your physical dice and type them in, or let the app roll whatever is still empty." />
 
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding HasCastLevels, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Text="Cast at level" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox Width="60" ItemsSource="{Binding CastLevels}" SelectedItem="{Binding CastLevel}" AutomationProperties.Name="Cast at slot level" />
+        </StackPanel>
+        <TextBlock Margin="0,0,0,10" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Text="{Binding SaveText}"
+                   Visibility="{Binding SaveText, Converter={StaticResource VisibleWhen}}" />
+        <StackPanel Visibility="{Binding HasAttackRoll, Converter={StaticResource VisibleWhen}}">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <RadioButton x:Name="NormalMode" Content="Normal" IsChecked="True" Margin="0,0,16,0" Click="OnModeClick" Tag="Normal" AutomationProperties.Name="Normal roll" />
             <RadioButton Content="Advantage" Margin="0,0,16,0" Click="OnModeClick" Tag="Advantage" AutomationProperties.Name="Roll with advantage" />
@@ -27,6 +34,7 @@
         <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" Text="{Binding ToHitText}" />
         <CheckBox Content="Critical hit (doubles the damage dice)" Margin="0,0,0,10"
                   IsChecked="{Binding IsCritical}" AutomationProperties.Name="Critical hit" />
+        </StackPanel>
 
         <ItemsControl ItemsSource="{Binding Boxes}" IsTabStop="False">
             <ItemsControl.ItemTemplate>
@@ -60,6 +68,8 @@
 
         </StackPanel>
 
+        <CheckBox Content="Heal me by the total" Margin="0,6,0,0" IsChecked="{Binding ApplyToSelf}"
+                  Visibility="{Binding IsHealing, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Apply the healing to me" />
         <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,14" Foreground="{DynamicResource Ink}" Text="{Binding TotalsText}" />
 
         <DockPanel>

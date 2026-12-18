@@ -59,14 +59,9 @@ public sealed class PlayViewModel : Observable
             else c.ExpendPactSlot();
             return $"Pact slots: {c.Spellcasting.PactSlots.Available}/{c.Spellcasting.PactSlots.Maximum} available.";
         }));
-        CastSpell = new RelayCommand<Spell>(s => Act($"Cast {s.Name}", c => c.CastSpell(s)));
-        CastRitual = new RelayCommand<Spell>(s => Act($"Ritual {s.Name}", c => c.CastSpell(s, asRitual: true)), s => s.Ritual);
-        DropConcentration = new RelayCommand(() => Act("Drop concentration", c =>
-        {
-            var was = c.Spellcasting.Concentration;
-            c.Spellcasting.Concentration = "";
-            return $"Stopped concentrating on {was}.";
-        }), () => Character.Spellcasting.Concentration.Length > 0);
+        CastSpell = new RelayCommand(p => DoCastSpell(p, asRitual: false), p => p is Spell);
+        CastRitual = new RelayCommand(p => DoCastSpell(p, asRitual: true), p => p is Spell { Ritual: true });
+        DropConcentration = new RelayCommand(() => Act("Drop concentration", c => $"Stopped concentrating on {c.EndConcentration()}."), () => Character.Spellcasting.Concentration.Length > 0);
         ChangeExhaustion = new RelayCommand(p => Act("Exhaustion", c =>
         {
             c.ExhaustionLevel += p as string == "-1" ? -1 : 1;
@@ -194,6 +189,28 @@ public sealed class PlayViewModel : Observable
         if (parameter is not Attack attack) return;
         var vm = new AttackRollViewModel(Character, attack, Random.Shared);
         if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
+    }
+
+    /// <summary>
+    /// A spell with an attack or damage opens the roll dialog first, where a leveled spell picks its slot level;
+    /// Done casts it at that level and logs the roll, Cancel casts nothing. Other spells cast straight away.
+    /// </summary>
+    private async Task DoCastSpell(object? parameter, bool asRitual)
+    {
+        if (parameter is not Spell spell) return;
+        _log.LogDebug("Gameplay action: {Action}", $"{(asRitual ? "Ritual" : "Cast")} {spell.Name}");
+        var rolls = spell.SpellAttack || !string.IsNullOrWhiteSpace(spell.Damage);
+        var vm = rolls ? AttackRollViewModel.ForSpell(Character, spell, Random.Shared, asRitual) : null;
+        // Without a slot to pick, cast now: the cast reports a missing slot instead of a pointless roll.
+        if (vm is null || (spell.Level > 0 && !asRitual && !vm.HasCastLevels))
+        {
+            Record(Character.CastSpell(spell, asRitual: asRitual));
+            return;
+        }
+        if (!await _dialogs.AttackRollAsync(vm)) return;
+        Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual));
+        Record(vm.LogLine);
+        if (vm is { IsHealing: true, ApplyToSelf: true, Total: { } healed }) Record(Character.Heal(healed));
     }
 
     private async Task DoUseResource(object? parameter)
