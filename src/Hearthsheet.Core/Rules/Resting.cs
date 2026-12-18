@@ -168,7 +168,7 @@ public sealed class EffectExpiration : IRestStep
         if (kind == RestKind.Long && c.Spellcasting.Concentration.Length > 0)
         {
             report.Changes.Add($"Concentration on {c.Spellcasting.Concentration} ended.");
-            c.Spellcasting.Concentration = "";
+            c.EndConcentration();
         }
     }
 }

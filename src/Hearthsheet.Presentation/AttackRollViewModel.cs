@@ -80,15 +80,32 @@ public sealed class AttackRollViewModel : Observable
     private int? _lastUsed;
 
     public AttackRollViewModel(Character c, Attack attack, Random random)
+        : this(new AttackRow(c, attack).DisplayName, CharacterRules.AttackBonus(c, attack), true, "",
+            CharacterRules.DamageRoll(c, attack), CharacterRules.DamageParts(c, attack), random)
+    {
+    }
+
+    /// <summary>A cast spell: the d20 only for a spell attack, the save DC for a saving-throw spell.</summary>
+    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random)
+    {
+        var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
+        IReadOnlyList<DamagePart>? parts = string.IsNullOrWhiteSpace(spell.Damage) ? [] : DamageText.TryParse(spell.Damage);
+        return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage, parts, random);
+    }
+
+    private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
+        string rawDamage, IReadOnlyList<DamagePart>? parts, Random random)
     {
         _random = random;
-        Name = new AttackRow(c, attack).DisplayName;
-        AttackBonus = CharacterRules.AttackBonus(c, attack);
-        BonusText = CharacterRules.FormatModifier(AttackBonus);
-        RawDamage = CharacterRules.DamageRoll(c, attack);
+        Name = name;
+        AttackBonus = attackBonus;
+        HasAttackRoll = hasAttackRoll;
+        SaveText = saveText;
+        BonusText = hasAttackRoll ? CharacterRules.FormatModifier(AttackBonus) : "";
+        RawDamage = rawDamage;
 
         // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
-        _baseParts = CharacterRules.DamageParts(c, attack)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
+        _baseParts = parts?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
         if (_baseParts is not null)
             for (var i = 0; i < _baseParts.Count; i++)
                 if (_baseParts[i].Dice.Count > 0)
@@ -103,6 +120,10 @@ public sealed class AttackRollViewModel : Observable
     public string Name { get; }
     public int AttackBonus { get; }
     public string BonusText { get; }
+    /// <summary>False for a spell with no attack roll: no d20, no crit.</summary>
+    public bool HasAttackRoll { get; }
+    /// <summary>E.g. "DC 15 Dexterity save"; empty when targets don't save.</summary>
+    public string SaveText { get; }
 
     public RollMode Mode
     {
@@ -216,6 +237,7 @@ public sealed class AttackRollViewModel : Observable
                 if (totals.Count > 0) pieces.Add(string.Join(" + ", totals.Select(t => $"{t.Total} {(t.Type.Length > 0 ? t.Type : "damage")}")));
             }
             else if (FallbackValue is { } f) pieces.Add($"{f} damage");
+            if (SaveText.Length > 0) pieces.Add(SaveText);
             var line = pieces.Count == 0 ? $"{Name}: no roll" : $"{Name}: {string.Join(", ", pieces)}";
             return IsComplete ? line : line + " (partial)";
         }
@@ -276,8 +298,8 @@ public sealed class AttackRollViewModel : Observable
     /// <summary>Rolls the d20s first so a natural 20 doubles the dice before they are rolled.</summary>
     private void DoRollForMe()
     {
-        if (Parse20(D20First) is null) D20First = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
-        if (HasSecondD20 && Parse20(D20Second) is null) D20Second = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
+        if (HasAttackRoll && Parse20(D20First) is null) D20First = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
+        if (HasAttackRoll && HasSecondD20 && Parse20(D20Second) is null) D20Second = _random.Next(1, 21).ToString(CultureInfo.InvariantCulture);
         foreach (var box in _boxes.Where(b => b.Value is null))
             box.Input = AttackMath.RollDice(box.Part, _random).ToString(CultureInfo.InvariantCulture);
     }

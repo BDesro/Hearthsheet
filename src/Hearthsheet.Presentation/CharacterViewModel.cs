@@ -67,6 +67,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Item i => i.Modifiers,
             Effect e => e.Modifiers,
             Feature f => f.Modifiers,
+            Spell s => s.Modifiers,
             _ => null,
         })?.Add(new Modifier { Target = StatTargets.ArmorClass, Value = 1 }));
         RemoveEntry = new RelayCommand(RemoveEntryWithConfirmation, p => p is not null);
@@ -266,7 +267,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Resource r => (c.Resources, r.Name),
             Effect e => (c.Effects, e.Name),
             Modifier m => ((IList?)c.Items.Concat(c.WondrousItems).Select(i => i.Modifiers).Concat(c.Effects.Select(e => e.Modifiers))
-                .Concat(c.Features.Select(f => f.Modifiers)).FirstOrDefault(list => list.Contains(m)), $"{m.Target} modifier"),
+                .Concat(c.Features.Select(f => f.Modifiers)).Concat(c.Spellcasting.Spells.Select(s => s.Modifiers)).FirstOrDefault(list => list.Contains(m)), $"{m.Target} modifier"),
             _ => (null, ""),
         };
         if (list is null) return;

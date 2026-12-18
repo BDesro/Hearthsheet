@@ -59,14 +59,9 @@ public sealed class PlayViewModel : Observable
             else c.ExpendPactSlot();
             return $"Pact slots: {c.Spellcasting.PactSlots.Available}/{c.Spellcasting.PactSlots.Maximum} available.";
         }));
-        CastSpell = new RelayCommand<Spell>(s => Act($"Cast {s.Name}", c => c.CastSpell(s)));
-        CastRitual = new RelayCommand<Spell>(s => Act($"Ritual {s.Name}", c => c.CastSpell(s, asRitual: true)), s => s.Ritual);
-        DropConcentration = new RelayCommand(() => Act("Drop concentration", c =>
-        {
-            var was = c.Spellcasting.Concentration;
-            c.Spellcasting.Concentration = "";
-            return $"Stopped concentrating on {was}.";
-        }), () => Character.Spellcasting.Concentration.Length > 0);
+        CastSpell = new RelayCommand(p => DoCastSpell(p, asRitual: false), p => p is Spell);
+        CastRitual = new RelayCommand(p => DoCastSpell(p, asRitual: true), p => p is Spell { Ritual: true });
+        DropConcentration = new RelayCommand(() => Act("Drop concentration", c => $"Stopped concentrating on {c.EndConcentration()}."), () => Character.Spellcasting.Concentration.Length > 0);
         ChangeExhaustion = new RelayCommand(p => Act("Exhaustion", c =>
         {
             c.ExhaustionLevel += p as string == "-1" ? -1 : 1;
@@ -193,6 +188,18 @@ public sealed class PlayViewModel : Observable
     {
         if (parameter is not Attack attack) return;
         var vm = new AttackRollViewModel(Character, attack, Random.Shared);
+        if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
+    }
+
+    /// <summary>Casts, then opens the roll dialog when the spell has an attack or damage to roll.</summary>
+    private async Task DoCastSpell(object? parameter, bool asRitual)
+    {
+        if (parameter is not Spell spell) return;
+        _log.LogDebug("Gameplay action: {Action}", $"{(asRitual ? "Ritual" : "Cast")} {spell.Name}");
+        var (cast, message) = Character.TryCastSpell(spell, asRitual: asRitual);
+        Record(message);
+        if (!cast || (!spell.SpellAttack && string.IsNullOrWhiteSpace(spell.Damage))) return;
+        var vm = AttackRollViewModel.ForSpell(Character, spell, Random.Shared);
         if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
     }
 

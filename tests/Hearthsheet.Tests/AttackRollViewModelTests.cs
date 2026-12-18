@@ -340,4 +340,20 @@ public class AttackRollViewModelTests
         Assert.Equal("Piercing 5 · Total 5", vm.TotalsText);
         Assert.Equal("Poke: 5 piercing", vm.LogLine);
     }
+
+    [Fact]
+    public void SaveSpell_HasNoD20_AndLogsDamageWithTheDc()
+    {
+        var c = new Character();
+        c.Identity.Classes[0].SpellcastingAbility = Ability.Intelligence;
+        c.Abilities.Intelligence = 16;
+        var fireball = new Spell { Name = "Fireball", Level = 3, Damage = "8d6 fire", Save = Ability.Dexterity };
+        var vm = AttackRollViewModel.ForSpell(c, fireball, new Random(1));
+
+        Assert.False(vm.HasAttackRoll);
+        vm.RollForMe.Execute(null);
+        Assert.Equal("", vm.D20First);
+        Assert.True(vm.IsComplete);
+        Assert.Matches(@"^Fireball: \d+ fire, DC 13 Dexterity save$", vm.LogLine);
+    }
 }

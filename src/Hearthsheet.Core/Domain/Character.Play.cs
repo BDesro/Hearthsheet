@@ -16,7 +16,7 @@ public sealed partial class Character
         var result = ApplyDamage(amount, critical);
         if (amount <= 0 || concentrating.Length == 0) return result;
         if (Combat.CurrentHp > 0) return $"{result} Concentration save DC {Math.Max(10, amount / 2)} for {concentrating}.";
-        Spellcasting.Concentration = "";
+        EndConcentration();
         return $"{result} Concentration on {concentrating} ended.";
     }
 
@@ -197,9 +197,13 @@ public sealed partial class Character
 
     /// <summary>
     /// Casts a spell: cantrips and rituals-as-rituals are free; otherwise uses the lowest available slot at or
-    /// above the requested level. Concentration spells replace any current concentration.
+    /// above the requested level. Concentration spells replace any current concentration. A spell with
+    /// modifiers puts them on the caster as an effect, which ends with the concentration or on a long rest.
     /// </summary>
-    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
+    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false) => TryCastSpell(spell, slotLevel, asRitual).Message;
+
+    /// <inheritdoc cref="CastSpell"/>
+    public (bool Cast, string Message) TryCastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
     {
         string result;
         if (spell.Level == 0 || (asRitual && spell.Ritual))
@@ -218,7 +222,7 @@ public sealed partial class Character
                 pact.Expended++;
                 result = $"Cast {spell.Name} using a level {pact.Level} pact slot.";
             }
-            else if (slot is null) return $"No spell slot of level {minimum} or higher available for {spell.Name}.";
+            else if (slot is null) return (false, $"No spell slot of level {minimum} or higher available for {spell.Name}.");
             else
             {
                 slot.Expended++;
@@ -228,10 +232,38 @@ public sealed partial class Character
         if (spell.Concentration)
         {
             var dropped = Spellcasting.Concentration;
+            if (dropped != spell.Name) EndConcentration();
             Spellcasting.Concentration = spell.Name;
             if (dropped.Length > 0 && dropped != spell.Name) result += $" Dropped concentration on {dropped}.";
         }
-        return result;
+        if (spell.Modifiers.Count > 0)
+        {
+            RemoveEffects(spell.Name); // recasting refreshes rather than stacks
+            Effects.Add(new Effect
+            {
+                Name = spell.Name,
+                Duration = spell.Duration,
+                Expiry = EffectExpiry.LongRest,
+                Modifiers = [.. spell.Modifiers.Select(m => new Modifier
+                    { Target = m.Target, Kind = m.Kind, Value = m.Value, Ability = m.Ability, MaxAbility = m.MaxAbility })],
+            });
+            result += $" Effect added: {spell.Name}.";
+        }
+        return (true, result);
+    }
+
+    /// <summary>Stops concentrating and ends the effect the concentrated spell put on the caster. Returns the spell's name.</summary>
+    public string EndConcentration()
+    {
+        var name = Spellcasting.Concentration;
+        Spellcasting.Concentration = "";
+        if (name.Length > 0) RemoveEffects(name);
+        return name;
+    }
+
+    private void RemoveEffects(string name)
+    {
+        foreach (var e in Effects.Where(e => e.Name == name).ToList()) Effects.Remove(e);
     }
 
     /// <summary>An incapacitating condition (or one that includes it) also ends concentration.</summary>
@@ -239,7 +271,7 @@ public sealed partial class Character
     {
         if (!Conditions.Contains(condition)) Conditions.Add(condition);
         if (condition is Condition.Incapacitated or Condition.Paralyzed or Condition.Petrified or Condition.Stunned or Condition.Unconscious)
-            Spellcasting.Concentration = "";
+            EndConcentration();
     }
 
     public void RemoveCondition(Condition condition) => Conditions.Remove(condition);

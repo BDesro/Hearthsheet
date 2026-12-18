@@ -108,7 +108,7 @@
                 <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource AccentSoft}" /></Trigger>
             </Style.Triggers>
         </Style>
-        <!-- Modifier editor used by items, features and effects. DataContext = Item, Feature or Effect. -->
+        <!-- Modifier editor used by items, features, effects and spells. DataContext = Item, Feature, Effect or Spell. -->
         <DataTemplate x:Key="ModifierEditor">
             <StackPanel>
                 <DockPanel Margin="0,4,0,4">
@@ -710,6 +710,18 @@
                         <HeaderedContentControl Header="At higher levels" Style="{StaticResource Field}">
                             <TextBox Style="{StaticResource MultilineBox}" Text="{Binding SelectedItem.HigherLevels, ElementName=SpellGrid}" AutomationProperties.Name="Higher level casting" />
                         </HeaderedContentControl>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,4"
+                                   Text="When cast from Play: damage dice open the roll dialog (e.g. 8d6 fire), and modifiers go on you as an effect until concentration ends or a long rest." />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="Damage" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Width="160" Text="{Binding SelectedItem.Damage, ElementName=SpellGrid}" AutomationProperties.Name="Spell damage" />
+                            <CheckBox Content="Spell attack" Margin="16,0,0,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding SelectedItem.SpellAttack, ElementName=SpellGrid}" AutomationProperties.Name="Spell attack roll" />
+                            <TextBlock Text="Save" VerticalAlignment="Center" Margin="16,0,6,0" />
+                            <ComboBox Width="130" ItemsSource="{x:Static vm:Lookups.OptionalAbilities}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding SelectedItem.Save, ElementName=SpellGrid}" AutomationProperties.Name="Spell saving throw" />
+                        </StackPanel>
+                        <ContentControl Content="{Binding SelectedItem, ElementName=SpellGrid}" ContentTemplate="{StaticResource ModifierEditor}" IsTabStop="False" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

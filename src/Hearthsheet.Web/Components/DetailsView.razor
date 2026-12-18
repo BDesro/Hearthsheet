@@ -454,6 +454,14 @@
                         <h4>@Named(spell.Name, "Spell")</h4>
                         <label>Description <textarea rows="6" @bind="spell.Description"></textarea></label>
                         <label>At higher levels <textarea rows="3" @bind="spell.HigherLevels"></textarea></label>
+                        <p class="hint">When cast from Play: damage dice open the roll dialog (e.g. 8d6 fire), and modifiers go on you as an effect
+                            until concentration ends or a long rest.</p>
+                        <div class="chips">
+                            <label>Damage <input class="dice" @bind="spell.Damage" /></label>
+                            <label class="inline"><input type="checkbox" @bind="spell.SpellAttack" /> Spell attack</label>
+                            <label>Save @AbilitySelect(spell.Save, a => spell.Save = a, $"{spell.Name} saving throw")</label>
+                        </div>
+                        <ModifierEditor Vm="Vm" Owner="spell" Modifiers="spell.Modifiers" />
                     </div>
                 }
                 break;
