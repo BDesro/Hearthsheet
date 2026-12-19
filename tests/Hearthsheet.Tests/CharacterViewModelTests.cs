@@ -239,6 +239,19 @@ public class CharacterViewModelTests
     }
 
     [Fact]
+    public void EldritchBlast_FromPlay_RollsEachBeam()
+    {
+        var vm = SorcererVm(); // level 7: two beams
+        var blast = new Spell { Name = "Eldritch Blast", Damage = "1d10 force", SpellAttack = true, Prepared = true };
+        var names = new List<string>();
+        _dialogs.AttackRollAnswer = true;
+        _dialogs.OnAttackRoll = r => { names.Add(r.Name); Assert.Equal("1d10 force", Assert.Single(r.Boxes).Label); };
+        vm.Play.CastSpell.Execute(blast);
+        Assert.Equal(["Eldritch Blast: beam 1 of 2", "Eldritch Blast: beam 2 of 2"], names);
+        Assert.Equal(3, vm.Play.ActivityLog.Count); // the cast and one line per beam
+    }
+
+    [Fact]
     public void RolllessSpell_CastsDirectly_WithoutMetamagic()
     {
         var vm = SorcererVm();

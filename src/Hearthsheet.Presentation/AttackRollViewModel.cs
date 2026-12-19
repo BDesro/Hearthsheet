@@ -84,7 +84,7 @@ public sealed class MetamagicChoice(string name, int cost, Action<MetamagicChoic
 public sealed class AttackRollViewModel : Observable
 {
     private readonly Random _random;
-    private readonly Func<int, IReadOnlyList<DamagePart>?> _partsAt;
+    private readonly Func<int, bool, IReadOnlyList<DamagePart>?> _partsAt;
     private IReadOnlyList<DamagePart>? _baseParts;
     private List<DamageBox> _boxes = [];
     private List<int> _boxPartIndex = [];
@@ -95,21 +95,25 @@ public sealed class AttackRollViewModel : Observable
 
     public AttackRollViewModel(Character c, Attack attack, Random random)
         : this(new AttackRow(c, attack).DisplayName, CharacterRules.AttackBonus(c, attack), true, "",
-            CharacterRules.DamageRoll(c, attack), _ => CharacterRules.DamageParts(c, attack), [], random)
+            CharacterRules.DamageRoll(c, attack), (_, _) => CharacterRules.DamageParts(c, attack), [], random)
     {
     }
 
     /// <summary>
     /// A spell: the d20 only for a spell attack, the save DC for a saving-throw spell. A leveled spell cast with a slot
     /// offers the available slot levels (<see cref="CastLevels"/>) and scales its damage to the one picked.
+    /// <paramref name="beam"/> above 1 is a later Eldritch Blast beam: its own roll, with nothing to pick.
     /// </summary>
-    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random, bool asRitual = false)
+    public static AttackRollViewModel ForSpell(Character c, Spell spell, Random random, bool asRitual = false, int beam = 1)
     {
-        var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
-        IReadOnlyList<int> levels = asRitual ? [] : CharacterRules.CastLevels(c, spell);
-        var vm = new AttackRollViewModel(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
-            level => CharacterRules.SpellDamageParts(c, spell, level), levels, random, spell.Healing);
-        if (!asRitual && OffersMetamagic(c) && SorceryPoints.Pool(c) is { } pool)
+        var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : CharacterRules.CantripNote(c, spell);
+        var beams = CharacterRules.Beams(c, spell);
+        var name = beams > 1 ? $"{spell.Name}: beam {beam} of {beams}" : spell.Name;
+        IReadOnlyList<int> levels = asRitual || beam > 1 ? [] : CharacterRules.CastLevels(c, spell);
+        var vm = new AttackRollViewModel(name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
+            (level, alternate) => CharacterRules.SpellDamageParts(c, spell, level, alternate), levels, random, spell.Healing,
+            CharacterRules.AlternateDamageLabel(spell) ?? "");
+        if (!asRitual && beam == 1 && OffersMetamagic(c) && SorceryPoints.Pool(c) is { } pool)
         {
             vm._pointsLeft = pool.Current;
             vm.Metamagic = [.. c.Spellcasting.Metamagic.Select(MetamagicCatalog.Find).OfType<MetamagicOption>().DistinctBy(o => o.Name)
@@ -152,9 +156,10 @@ public sealed class AttackRollViewModel : Observable
     }
 
     private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
-        string rawDamage, Func<int, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random,
-        bool isHealing = false)
+        string rawDamage, Func<int, bool, IReadOnlyList<DamagePart>?> partsAt, IReadOnlyList<int> castLevels, Random random,
+        bool isHealing = false, string alternateLabel = "")
     {
+        AlternateLabel = alternateLabel;
         IsHealing = isHealing;
         _untyped = isHealing ? "healing" : "damage";
         _random = random;
@@ -198,10 +203,27 @@ public sealed class AttackRollViewModel : Observable
         }
     }
 
+    /// <summary>The label of a choice of other dice, e.g. Toll the Dead's d12s; empty when there is none.</summary>
+    public string AlternateLabel { get; }
+    public bool HasAlternate => AlternateLabel.Length > 0;
+
+    /// <summary>Rolls the other dice (<see cref="AlternateLabel"/>); changing it clears the damage rolls.</summary>
+    public bool UseAlternate
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            LoadParts();
+            Raise(nameof(Boxes));
+            Changed();
+        }
+    }
+
     private void LoadParts()
     {
         // A part with no dice and no flat (a weapon with blank dice) has nothing to show or total.
-        _baseParts = _partsAt(CastLevel)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
+        _baseParts = _partsAt(CastLevel, UseAlternate)?.Where(p => p.Dice.Count > 0 || p.Flat != 0).ToList();
         _boxes = [];
         _boxPartIndex = [];
         if (_baseParts is null) return;
@@ -219,7 +241,7 @@ public sealed class AttackRollViewModel : Observable
     public string BonusText { get; }
     /// <summary>False for a spell with no attack roll: no d20, no crit.</summary>
     public bool HasAttackRoll { get; }
-    /// <summary>E.g. "DC 15 Dexterity save"; empty when targets don't save.</summary>
+    /// <summary>E.g. "DC 15 Dexterity save", or a blade cantrip's other damage; empty when there's nothing to add. Logged with the roll.</summary>
     public string SaveText { get; }
 
     public RollMode Mode

@@ -275,6 +275,13 @@ public sealed class PlayViewModel : Observable
         Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual, vm.SelectedMetamagic));
         if (vm.HasRolls) Record(vm.LogLine);
         if (vm is { IsHealing: true, ApplyToSelf: true, Total: { } healed }) Record(Character.Heal(healed));
+        // Eldritch Blast's later beams: one roll each, already cast; Cancel skips the rest.
+        for (var beam = 2; beam <= CharacterRules.Beams(Character, spell); beam++)
+        {
+            var next = AttackRollViewModel.ForSpell(Character, spell, Random.Shared, beam: beam);
+            if (!await _dialogs.AttackRollAsync(next)) break;
+            Record(next.LogLine);
+        }
     }
 
     private async Task DoUseResource(object? parameter)

@@ -16,6 +16,8 @@
         </StackPanel>
         <TextBlock Margin="0,0,0,10" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Text="{Binding SaveText}"
                    Visibility="{Binding SaveText, Converter={StaticResource VisibleWhen}}" />
+        <CheckBox Content="{Binding AlternateLabel}" IsChecked="{Binding UseAlternate}" Margin="0,0,0,10"
+                  Visibility="{Binding HasAlternate, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="{Binding AlternateLabel}" />
         <StackPanel Margin="0,0,0,10" Visibility="{Binding HasMetamagic, Converter={StaticResource VisibleWhen}}">
             <TextBlock Style="{StaticResource CardTitle}" Text="METAMAGIC" />
             <ItemsControl ItemsSource="{Binding Metamagic}" IsTabStop="False">

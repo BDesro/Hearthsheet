@@ -24,6 +24,10 @@
     {
         <p><strong>@Vm.SaveText</strong></p>
     }
+    @if (Vm.HasAlternate)
+    {
+        <label class="inline"><input type="checkbox" checked="@Vm.UseAlternate" @onchange="e => Vm.UseAlternate = (bool)(e.Value ?? false)" /> @Vm.AlternateLabel</label>
+    }
     @if (Vm.HasMetamagic)
     {
         <fieldset class="plain">
