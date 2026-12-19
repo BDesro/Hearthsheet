@@ -141,7 +141,7 @@ public class AttackRollViewModelTests
             Assert.Null(fire.Value);
             Assert.NotNull(fire.Error);
         }
-        Assert.Contains("Fire 0", vm.TotalsText);
+        Assert.Equal("", vm.TotalsText);
         fire.Input = "7";
         Assert.Equal(7, fire.Value);
         Assert.Null(fire.Error);
@@ -415,5 +415,30 @@ public class AttackRollViewModelTests
         Assert.True(vm.IsComplete);
         Assert.Equal(80, vm.Total);
         Assert.Equal("Heal: 80 healing", vm.LogLine);
+        Assert.Contains("Total 80", vm.TotalsText);
+    }
+
+    [Fact]
+    public void RangeText_AddsTheTotal_WhenThereIsAFlatBonus()
+    {
+        var vm = Roll();
+        Assert.Equal("(roll 1–8, total 4–11)", vm.Boxes.Single(b => b.Part.Type == "slashing").RangeText);
+        Assert.Equal("(2–12)", vm.Boxes.Single(b => b.Part.Type == "fire").RangeText);
+
+        vm.IsCritical = true; // the flat bonus isn't doubled
+        Assert.Equal("(roll 2–16, total 5–19)", vm.Boxes.Single(b => b.Part.Type == "slashing").RangeText);
+    }
+
+    [Fact]
+    public void Totals_StayBlank_UntilADamageRollIsIn()
+    {
+        var vm = Roll();
+        Assert.Equal("", vm.TotalsText);
+
+        vm.Boxes.First().Input = "4";
+        Assert.Contains("Total", vm.TotalsText);
+
+        vm.Boxes.First().Input = "";
+        Assert.Equal("", vm.TotalsText);
     }
 }

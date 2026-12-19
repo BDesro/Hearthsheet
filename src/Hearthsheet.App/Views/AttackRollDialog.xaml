@@ -46,7 +46,7 @@
                                      AutomationProperties.Name="{Binding Label, StringFormat=Roll for {0}}" />
                             <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Ink}" Text="{Binding Label}" />
                             <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource InkMuted}">
-                                <Run Text="(" /><Run Text="{Binding Min, Mode=OneWay}" /><Run Text="–" /><Run Text="{Binding Max, Mode=OneWay}" /><Run Text=")" />
+                                <Run Text="{Binding RangeText, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                         <TextBlock Margin="64,2,0,0" Foreground="{DynamicResource Danger}" Text="{Binding Error}" />

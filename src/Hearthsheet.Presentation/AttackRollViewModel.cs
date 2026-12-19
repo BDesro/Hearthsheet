@@ -22,6 +22,8 @@ public sealed class DamageBox : Observable
     public string Label { get; private set; } = "";
     public int Min { get; private set; }
     public int Max { get; private set; }
+    /// <summary>"(1–8)", the range to type; with a flat bonus, "(roll 1–8, total 4–11)", since the box takes the dice alone.</summary>
+    public string RangeText { get; private set; } = "";
     public int? Value { get; private set; }
     public string? Error { get; private set; }
 
@@ -44,6 +46,7 @@ public sealed class DamageBox : Observable
         var dice = string.Join(" + ", part.Dice.Select(d => $"{d.Count}d{d.Sides}"));
         var flat = part.Flat > 0 ? $" + {part.Flat}" : part.Flat < 0 ? $" − {-part.Flat}" : "";
         Label = $"{dice}{flat} {(part.Type.Length > 0 ? part.Type : _untypedLabel)}".TrimEnd();
+        RangeText = part.Flat == 0 ? $"({Min}–{Max})" : $"(roll {Min}–{Max}, total {Min + part.Flat}–{Max + part.Flat})";
         Validate();
         Raise(string.Empty);
     }
@@ -243,10 +246,12 @@ public sealed class AttackRollViewModel : Observable
         }
     }
 
+    /// <summary>"Fire 7 · Total 7"; blank until at least one damage roll is in (flat-only damage has no boxes and always shows).</summary>
     public string TotalsText
     {
         get
         {
+            if (_boxes.Count > 0 && _boxes.All(b => b.Value is null)) return "";
             var totals = Totals();
             return totals.Count == 0 ? "" : string.Join(" · ",
                 totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : _untyped)} {t.Total}")
