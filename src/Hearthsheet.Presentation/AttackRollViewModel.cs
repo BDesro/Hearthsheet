@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows.Input;
+using Hearthsheet.Core.Content;
 using Hearthsheet.Core.Domain;
 using Hearthsheet.Core.Rules;
 
@@ -67,6 +68,15 @@ public sealed class DamageBox : Observable
     }
 }
 
+/// <summary>One known Metamagic option in the cast dialog, with its cost for this spell.</summary>
+public sealed class MetamagicChoice(string name, int cost, Action<MetamagicChoice> changed) : Observable
+{
+    public string Name => name;
+    public int Cost => cost;
+    public string Label => $"{name} ({cost} point{(cost == 1 ? "" : "s")})";
+    public bool IsSelected { get; set { if (Set(ref field, value)) changed(this); } }
+}
+
 /// <summary>
 /// The attack-roll dialog's state: the player rolls physical dice and types them in, or lets the app roll
 /// whatever is still empty. Nothing here touches the character; the caller logs <see cref="LogLine"/>.
@@ -97,8 +107,48 @@ public sealed class AttackRollViewModel : Observable
     {
         var save = spell.Save is { } a ? $"DC {CharacterRules.SpellSaveDc(c, spell)?.ToString() ?? "?"} {a} save" : "";
         IReadOnlyList<int> levels = asRitual ? [] : CharacterRules.CastLevels(c, spell);
-        return new(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
+        var vm = new AttackRollViewModel(spell.Name, CharacterRules.SpellAttackBonus(c, spell) ?? 0, spell.SpellAttack, save, spell.Damage,
             level => CharacterRules.SpellDamageParts(c, spell, level), levels, random, spell.Healing);
+        if (!asRitual && OffersMetamagic(c) && SorceryPoints.Pool(c) is { } pool)
+        {
+            vm._pointsLeft = pool.Current;
+            vm.Metamagic = [.. c.Spellcasting.Metamagic.Select(MetamagicCatalog.Find).OfType<MetamagicOption>().DistinctBy(o => o.Name)
+                .Select(o => new MetamagicChoice(o.Name, MetamagicCatalog.CostFor(o, spell), vm.OnMetamagicChanged))];
+        }
+        return vm;
+    }
+
+    /// <summary>Casting offers Metamagic when the character knows some and has sorcery points left.</summary>
+    public static bool OffersMetamagic(Character c) =>
+        c.Spellcasting.Metamagic.Count > 0 && SorceryPoints.Pool(c) is { Current: > 0 };
+
+    private int _pointsLeft;
+
+    /// <summary>The character's known Metamagic options for this cast; empty when none is offered.</summary>
+    public IReadOnlyList<MetamagicChoice> Metamagic { get; private set; } = [];
+    public bool HasMetamagic => Metamagic.Count > 0;
+    public IReadOnlyList<string> SelectedMetamagic => [.. Metamagic.Where(m => m.IsSelected).Select(m => m.Name)];
+    public int MetamagicCost => Metamagic.Where(m => m.IsSelected).Sum(m => m.Cost);
+    public bool CanAffordMetamagic => MetamagicCost <= _pointsLeft;
+
+    /// <summary>"3 sorcery points (4 left after)", or why it can't be paid; empty with nothing ticked.</summary>
+    public string MetamagicText => MetamagicCost == 0 ? ""
+        : CanAffordMetamagic ? $"{MetamagicCost} sorcery point{(MetamagicCost == 1 ? "" : "s")} ({_pointsLeft - MetamagicCost} left after)"
+        : $"Not enough sorcery points: {MetamagicCost} needed, {_pointsLeft} left";
+
+    /// <summary>False for a spell with no attack roll and no damage: only the slot level and Metamagic to pick.</summary>
+    public bool HasRolls => HasAttackRoll || !string.IsNullOrWhiteSpace(RawDamage);
+
+    // 2014: one option per spell, except Empowered, which can join another.
+    private void OnMetamagicChanged(MetamagicChoice changed)
+    {
+        if (changed.IsSelected && !changed.Name.Equals(MetamagicCatalog.Empowered, StringComparison.OrdinalIgnoreCase))
+            foreach (var other in Metamagic.Where(m => m != changed && m.IsSelected && !m.Name.Equals(MetamagicCatalog.Empowered, StringComparison.OrdinalIgnoreCase)))
+                other.IsSelected = false;
+        Raise(nameof(SelectedMetamagic));
+        Raise(nameof(MetamagicCost));
+        Raise(nameof(CanAffordMetamagic));
+        Raise(nameof(MetamagicText));
     }
 
     private AttackRollViewModel(string name, int attackBonus, bool hasAttackRoll, string saveText,
