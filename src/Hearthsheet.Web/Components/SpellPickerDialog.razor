@@ -1,0 +1,71 @@
+@* Same as the desktop's spell picker: filter the built-in list and add copies; it stays open for several adds.
+   Done(true) means "Custom spell…" (the caller opens the typed-in quick add). Shown inside Modal. *@
+@using System.ComponentModel
+@using Hearthsheet.Presentation
+@implements IDisposable
+
+<h2 id="dialog-title">Add spells from the list</h2>
+<p class="hint">Adds your own copy with its mechanics filled in; description text is yours to enter.</p>
+
+<div class="spell-filters">
+    <input type="search" aria-label="Search spells by name" placeholder="Search" autofocus
+           @bind="Vm.Search" @bind:event="oninput" />
+    <select aria-label="Filter by level" @onchange="e => Vm.Level = int.TryParse(e.Value as string, out var l) ? l : null">
+        @foreach (var o in Lookups.SpellLevelFilters)
+        {
+            <option value="@(o.Value?.ToString() ?? "")" selected="@(Equals(o.Value, Vm.Level))">@o.Label</option>
+        }
+    </select>
+    <select aria-label="Filter by school" @onchange="e => Vm.School = e.Value as string is { Length: > 0 } s ? s : null">
+        @foreach (var o in Lookups.SpellSchoolFilters)
+        {
+            <option value="@(o.Value?.ToString() ?? "")" selected="@(Equals(o.Value, Vm.School))">@o.Label</option>
+        }
+    </select>
+    <label class="inline"><input type="checkbox" checked="@Vm.MyClassesOnly" disabled="@(!Vm.HasSpellLists)"
+                                 @onchange="e => Vm.MyClassesOnly = (bool)(e.Value ?? false)" /> My classes only</label>
+    @if (!Vm.HasSpellLists)
+    {
+        <span class="muted">No spell list for this character's classes</span>
+    }
+</div>
+
+<div class="table-scroll spell-picker">
+    <table>
+        <thead><tr><th>Name</th><th>Level</th><th>School</th><th><abbr title="Concentration / Ritual">C/R</abbr></th><th>Classes</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var row in Vm.Rows)
+            {
+                <tr @key="row">
+                    <td>@row.Spell.Name</td>
+                    <td>@row.LevelText</td>
+                    <td>@row.Spell.School</td>
+                    <td>@row.Tags</td>
+                    <td>@row.ClassesText</td>
+                    <td><button type="button" aria-label="Add @row.Spell.Name" disabled="@row.AlreadyAdded"
+                                @onclick="() => Vm.Add.Execute(row)">@(row.AlreadyAdded ? "Added" : "Add")</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<p role="status">@Vm.LastAdded</p>
+
+<div class="dialog-buttons">
+    <button type="button" @onclick="() => Done.InvokeAsync(true)">Custom spell…</button>
+    <button type="button" class="accent" @onclick="() => Done.InvokeAsync(false)">Close</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SpellPickerViewModel Vm { get; set; } = null!;
+
+    /// <summary>True for "Custom spell…".</summary>
+    [Parameter] public EventCallback<bool> Done { get; set; }
+
+    protected override void OnInitialized() => Vm.PropertyChanged += OnChanged;
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Vm.PropertyChanged -= OnChanged;
+}

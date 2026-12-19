@@ -1,0 +1,58 @@
+<Window x:Class="Hearthsheet.App.Views.SpellPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Hearthsheet.Presentation;assembly=Hearthsheet.Presentation"
+        Title="Add spell" Style="{StaticResource AppWindow}" Width="820" Height="600"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=SearchBox}">
+    <DockPanel Margin="22,18">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Add spells from the list" />
+            <TextBlock Style="{StaticResource Hint}" Text="Adds your own copy with its mechanics filled in; description text is yours to enter." />
+            <WrapPanel Margin="0,0,0,8">
+                <TextBox x:Name="SearchBox" Width="200" Margin="0,0,12,4" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Search spells by name" ToolTip="Search by name" />
+                <ComboBox Width="120" Margin="0,0,12,4" ItemsSource="{x:Static vm:Lookups.SpellLevelFilters}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding Level}" SelectedIndex="0" AutomationProperties.Name="Filter by level" />
+                <ComboBox Width="140" Margin="0,0,12,4" ItemsSource="{x:Static vm:Lookups.SpellSchoolFilters}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding School}" SelectedIndex="0" AutomationProperties.Name="Filter by school" />
+                <CheckBox Content="My classes only" VerticalAlignment="Center" Margin="0,0,8,4" IsChecked="{Binding MyClassesOnly}"
+                          IsEnabled="{Binding HasSpellLists}" AutomationProperties.Name="Show only spells my classes can cast" />
+                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource InkMuted}" Text="No spell list for this character's classes"
+                           Visibility="{Binding HasSpellLists, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+            </WrapPanel>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Left" Content="Custom spell…" Click="OnCustom" AutomationProperties.Name="Type in a custom spell instead" />
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Style="{StaticResource AccentButton}" />
+            <TextBlock VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource Ink}" Text="{Binding LastAdded}" />
+        </DockPanel>
+        <DataGrid ItemsSource="{Binding Rows}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                  AutomationProperties.Name="Spells">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Width="*" Binding="{Binding Spell.Name}" />
+                <DataGridTextColumn Header="Level" Width="Auto" MinWidth="70" Binding="{Binding LevelText}" />
+                <DataGridTextColumn Header="School" Width="Auto" MinWidth="110" Binding="{Binding Spell.School}" />
+                <DataGridTextColumn Header="C/R" Width="Auto" MinWidth="45" Binding="{Binding Tags}" />
+                <DataGridTextColumn Header="Classes" Width="2*" Binding="{Binding ClassesText}" />
+                <DataGridTemplateColumn Width="Auto" MinWidth="80">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Padding="10,1" Command="{Binding DataContext.Add, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding Spell.Name, StringFormat=Add {0}}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="Content" Value="Add" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AlreadyAdded}" Value="True"><Setter Property="Content" Value="Added" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

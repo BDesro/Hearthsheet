@@ -4,7 +4,7 @@ using Hearthsheet.Presentation;
 
 namespace Hearthsheet.Web;
 
-public enum DialogKind { Confirm, Info, Error, NewCharacter, QuickAdd, ShortRest, LevelUp, AttackRoll, ResourceUse }
+public enum DialogKind { Confirm, Info, Error, NewCharacter, QuickAdd, ShortRest, LevelUp, AttackRoll, ResourceUse, SpellPicker }
 
 /// <summary>What the Quick add dialog offers: a type list (or none) and whether a description is asked for.</summary>
 public sealed record QuickAddRequest(IReadOnlyList<object>? Kinds, object? DefaultKind, bool WithDescription);
@@ -80,4 +80,7 @@ public sealed class WebDialogs : IDialogs
 
     public async Task<bool> AttackRollAsync(AttackRollViewModel vm) =>
         await Ask(DialogKind.AttackRoll, "Attack roll", "", vm) is true;
+
+    public async Task<bool> SpellPickerAsync(SpellPickerViewModel vm) =>
+        await Ask(DialogKind.SpellPicker, "Add spell", "", vm) is true;
 }

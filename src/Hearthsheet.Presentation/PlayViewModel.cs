@@ -94,11 +94,7 @@ public sealed class PlayViewModel : Observable
             c.Proficiencies.Add(new Proficiency { Name = r.Name, Category = (ProficiencyCategory)r.Kind! });
             return $"Added {r.Kind} proficiency: {r.Name}.";
         }, ProficiencyCategory.Weapon, withDescription: false));
-        QuickAddSpell = new RelayCommand(() => QuickAdd("Add spell (level)", Lookups.SpellLevels.Cast<object>().ToList(), (c, r) =>
-        {
-            c.Spellcasting.Spells.Add(new Spell { Name = r.Name, Level = (int)r.Kind!, Prepared = true, Description = r.Description });
-            return $"Added spell: {r.Name}.";
-        }, 1));
+        QuickAddSpell = new RelayCommand(DoQuickAddSpell);
         QuickAddEffect = new RelayCommand(() => QuickAdd("Add effect", Lookups.EffectExpiries.Cast<object>().ToList(), (c, r) =>
         {
             c.Effects.Add(new Effect { Name = r.Name, Expiry = (EffectExpiry)r.Kind!, Description = r.Description });
@@ -190,6 +186,20 @@ public sealed class PlayViewModel : Observable
         var vm = new AttackRollViewModel(Character, attack, Random.Shared);
         if (await _dialogs.AttackRollAsync(vm)) Record(vm.LogLine);
     }
+
+    /// <summary>The built-in spell list, logging each add; its "Custom spell…" falls back to the typed-in quick add.</summary>
+    private async Task DoQuickAddSpell()
+    {
+        var picker = new SpellPickerViewModel(Character);
+        picker.SpellAdded += s => Record($"Added spell: {s.Name}.");
+        if (await _dialogs.SpellPickerAsync(picker)) await QuickAddCustomSpell();
+    }
+
+    private Task QuickAddCustomSpell() => QuickAdd("Add spell (level)", Lookups.SpellLevels.Cast<object>().ToList(), (c, r) =>
+    {
+        c.Spellcasting.Spells.Add(new Spell { Name = r.Name, Level = (int)r.Kind!, Prepared = true, Description = r.Description });
+        return $"Added spell: {r.Name}.";
+    }, 1);
 
     /// <summary>
     /// A spell with an attack or damage opens the roll dialog first, where a leveled spell picks its slot level;

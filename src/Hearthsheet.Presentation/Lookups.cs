@@ -34,6 +34,11 @@ public static class Lookups
     public static string[] SpellSchools { get; } =
         ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];
 
+    /// <summary>Spell picker filters: "All" (null), then Cantrip and levels 1–9 / the eight schools.</summary>
+    public static Option[] SpellLevelFilters { get; } =
+        [new(null, "All levels"), new(0, "Cantrip"), .. Enumerable.Range(1, 9).Select(l => new Option(l, $"Level {l}"))];
+    public static Option[] SpellSchoolFilters { get; } = [new(null, "All schools"), .. SpellSchools.Select(s => new Option(s, s))];
+
     /// <summary>Display text for an enum value (and "—" for none), the same in every UI.</summary>
     public static string Display(object? value) => value switch
     {

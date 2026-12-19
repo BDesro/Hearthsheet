@@ -167,6 +167,48 @@ public class CharacterViewModelTests
         Assert.Equal(_vm.MaxHitPoints, _vm.Character.Combat.CurrentHp);
     }
 
+    private static void AddFromPicker(SpellPickerViewModel vm, string name)
+    {
+        vm.MyClassesOnly = false;
+        vm.Add.Execute(vm.Rows.Single(r => r.Spell.Name == name));
+    }
+
+    [Fact]
+    public void QuickAddSpell_OpensPicker_AndLogsAdds()
+    {
+        _dialogs.OnSpellPicker = vm => AddFromPicker(vm, "Fireball");
+        _vm.Play.QuickAddSpell.Execute(null);
+        Assert.EndsWith("Added spell: Fireball.", _vm.Play.ActivityLog[0]);
+        Assert.Contains(_vm.Character.Spellcasting.Spells, s => s.Name == "Fireball" && s.Damage == "8d6 fire");
+        Assert.Equal(0, _dialogs.QuickAddCalls);
+    }
+
+    [Fact]
+    public void QuickAddSpell_CustomFallsBackToQuickAdd()
+    {
+        _dialogs.SpellPickerAnswer = true;
+        _vm.Play.QuickAddSpell.Execute(null);
+        Assert.Equal(1, _dialogs.QuickAddCalls);
+    }
+
+    [Fact]
+    public void AddSpellFromList_AddsWithoutLogging()
+    {
+        _dialogs.OnSpellPicker = vm => AddFromPicker(vm, "Cure Wounds");
+        _vm.AddSpellFromList.Execute(null);
+        Assert.Contains(_vm.Character.Spellcasting.Spells, s => s.Name == "Cure Wounds");
+        Assert.Empty(_vm.Play.ActivityLog);
+        Assert.Equal(0, _dialogs.QuickAddCalls);
+    }
+
+    [Fact]
+    public void AddSpellFromList_CustomAddsABlankSpellRow()
+    {
+        _dialogs.SpellPickerAnswer = true;
+        _vm.AddSpellFromList.Execute(null);
+        Assert.Single(_vm.Character.Spellcasting.Spells, s => s.Name == "New spell" && s.Level == 1);
+    }
+
     private sealed class FakeDialogs : IDialogs
     {
         public bool ConfirmAnswer { get; set; }
@@ -176,9 +218,20 @@ public class CharacterViewModelTests
         public Task<NewCharacterOptions?> NewCharacterAsync() => Task.FromResult<NewCharacterOptions?>(null);
         public Task<(string ClassName, LevelUpOptions Options)?> LevelUpAsync(Character c, string? className = null) =>
             Task.FromResult<(string ClassName, LevelUpOptions Options)?>(null);
-        public Task<QuickAddResult?> QuickAddAsync(string title, IReadOnlyList<object>? kinds, object? defaultKind, bool withDescription) =>
-            Task.FromResult<QuickAddResult?>(null);
+        public int QuickAddCalls { get; private set; }
+        public Task<QuickAddResult?> QuickAddAsync(string title, IReadOnlyList<object>? kinds, object? defaultKind, bool withDescription)
+        {
+            QuickAddCalls++;
+            return Task.FromResult<QuickAddResult?>(null);
+        }
         public Task<bool> ShortRestAsync(PlayViewModel play, Character character) => Task.FromResult(false);
+        public bool SpellPickerAnswer { get; set; }
+        public Action<SpellPickerViewModel>? OnSpellPicker { get; set; }
+        public Task<bool> SpellPickerAsync(SpellPickerViewModel vm)
+        {
+            OnSpellPicker?.Invoke(vm);
+            return Task.FromResult(SpellPickerAnswer);
+        }
         public bool AttackRollAnswer { get; set; }
         public Action<AttackRollViewModel>? OnAttackRoll { get; set; }
         public Task<bool> AttackRollAsync(AttackRollViewModel vm)

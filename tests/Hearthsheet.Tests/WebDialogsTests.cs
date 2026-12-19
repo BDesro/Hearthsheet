@@ -30,6 +30,18 @@ public class WebDialogsTests
     }
 
     [Fact]
+    public async Task SpellPicker_CarriesTheViewModel_AndReturnsCustomChoice()
+    {
+        var dialogs = new WebDialogs();
+        var vm = new SpellPickerViewModel(CharacterFactory.Create(new NewCharacterOptions("Ada", "Wizard", 1, "", "", "")));
+        var pick = dialogs.SpellPickerAsync(vm);
+        Assert.Equal(DialogKind.SpellPicker, dialogs.Current!.Kind);
+        Assert.Same(vm, dialogs.Current.Data);
+        dialogs.Complete(dialogs.Current, true);
+        Assert.True(await pick);
+    }
+
+    [Fact]
     public async Task PlayDialogs_CarryTheirInput_AndReturnTheAnswer()
     {
         var dialogs = new WebDialogs();

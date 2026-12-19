@@ -39,6 +39,7 @@ Work down the sections in **Details**:
 - **Skills**: mark the skills you're proficient in (or have expertise in).
 - **Combat**: base armor class, speed and hit points.
 - **Proficiencies, Features, Equipment and Spells**: add what your class, species and background give you. Hearthsheet doesn't include rules text, so type in your own notes, or look the wording up on the [D&D 5e wikidot](https://dnd5e.wikidot.com).
+- **Spells from the list**: **+ From list** in Spells opens the built-in spell list, showing what your classes can cast. Filter by level, school or name and **Add** as many as you like. Each one arrives with its level, school, casting time, range, components and duration, and many with their damage, save or healing already set up for casting in Play.
 
 Totals such as armor class, attack bonuses and spell save DC update as you go. Equipped and attuned items, features and effects can add bonuses through their **modifiers**.
 
@@ -54,7 +55,7 @@ Switch to **Play** when the game starts.
 - **Attacks**: press **Roll** next to an attack, enter your d20 and damage dice (or **Roll for me**). Hearthsheet adds your bonuses, doubles the dice on a critical hit and totals each damage type, and the result goes in the session log.
 - **Resources**: class features with limited uses (rage, ki, channel divinity and so on) have a **Use** button. In Details → Resources, give a resource a **Roll** such as `1d10 + fighter level` (dice, numbers, `level`, a class level, `proficiency` or an ability) and a **Result** (**Heal me**, **Temporary HP** or **Just show**). **Use** then opens a roll window, and hovering a resource on Play shows its notes and roll.
 - **Conditions and effects**: tick conditions as they happen, and add active effects that change your numbers for a while.
-- **Quick add**: pick up an item, a spell or a feature mid-session without leaving Play.
+- **Quick add**: pick up an item, a spell or a feature mid-session without leaving Play. **+ Spell** opens the built-in spell list; **Custom spell…** there lets you type one in.
 - **Session log**: lists what you did this session.
 
 ## Rests and levelling up

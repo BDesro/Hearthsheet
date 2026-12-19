@@ -653,6 +653,8 @@
                         </StackPanel>
                     </Border>
                     <DockPanel Margin="0,8,0,6">
+                        <Button DockPanel.Dock="Right" Content="+ From list" Command="{Binding AddSpellFromList}" Margin="6,0,0,0"
+                                Style="{StaticResource AccentButton}" ToolTip="Pick from the built-in spell list" />
                         <Button DockPanel.Dock="Right" Content="+ Add spell" Command="{Binding AddSpell}" Margin="6,0,0,0">
                             <Button.CommandParameter><sys:Int32>1</sys:Int32></Button.CommandParameter>
                         </Button>
