@@ -61,7 +61,8 @@ public sealed class Dialogs : IDialogs
         Task.FromResult(new ResourceUseDialog { Owner = Owner, DataContext = vm }.ShowDialog() == true);
 
     /// <returns>True when the user pressed Done; the caller then logs the roll.</returns>
-    public Task<bool> SpellPickerAsync(SpellPickerViewModel vm) => Task.FromResult(false); // dialog comes in the next commit
+    public Task<bool> SpellPickerAsync(SpellPickerViewModel vm) =>
+        Task.FromResult(new SpellPickerDialog { Owner = Owner, DataContext = vm }.ShowDialog() == true);
 
     public Task<bool> AttackRollAsync(AttackRollViewModel vm) =>
         Task.FromResult(new AttackRollDialog { Owner = Owner, DataContext = vm }.ShowDialog() == true);

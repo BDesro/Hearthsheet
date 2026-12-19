@@ -269,6 +269,10 @@ fieldset.plain legend { font-weight: 600; padding: 0; }
 
 /* Tables: the desktop's data grids. Cells without an editor are computed and tinted; the open row is marked by a bar. */
 .table-scroll { position: relative; overflow-x: auto; margin-bottom: 8px; } /* position keeps visually-hidden headers inside the scroll box */
+.spell-picker { max-height: 55vh; overflow-y: auto; }
+dialog.dialog:has(.spell-picker) { width: min(52rem, calc(100vw - 2rem)); }
+dialog.dialog .spell-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+dialog.dialog .spell-filters :is(input[type=search], select) { width: auto; flex: 1 1 10rem; margin-top: 0; }
 table.grid { border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
 table.grid th, table.grid td { padding: 2px 4px; text-align: left; vertical-align: middle; }
 table.grid thead th { padding: 5px 6px; background: var(--sidebar); font-weight: 600; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); white-space: nowrap; }
