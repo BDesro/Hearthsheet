@@ -139,6 +139,15 @@ public sealed partial class Character
         return Combat.CurrentHp - before;
     }
 
+    /// <summary>Spends several uses in one action ("Used 3 Sorcery Points (4/7 left)."); refused, spending nothing, if too few are left.</summary>
+    public string SpendResource(Resource resource, int amount)
+    {
+        if (amount <= 0) return "Nothing spent.";
+        return UseResource(resource, amount)
+            ? $"Used {amount} {resource.Name} ({resource.Current}/{resource.Maximum} left)."
+            : $"{resource.Name} has only {resource.Current} left.";
+    }
+
     public bool UseResource(Resource resource, int amount = 1)
     {
         if (amount <= 0 || resource.Current < amount) return false;

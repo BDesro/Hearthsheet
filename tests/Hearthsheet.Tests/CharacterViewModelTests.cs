@@ -209,6 +209,15 @@ public class CharacterViewModelTests
         Assert.Single(_vm.Character.Spellcasting.Spells, s => s.Name == "New spell" && s.Level == 1);
     }
 
+    [Fact]
+    public void PlaySpendResource_RecordsOneLine()
+    {
+        var r = new Resource { Name = "Ki", Maximum = 5, Current = 5 };
+        _vm.Character.Resources.Add(r);
+        _vm.Play.SpendResource.Execute(new ResourceSpend(r, 2));
+        Assert.EndsWith("Used 2 Ki (3/5 left).", Assert.Single(_vm.Play.ActivityLog));
+    }
+
     private sealed class FakeDialogs : IDialogs
     {
         public bool ConfirmAnswer { get; set; }

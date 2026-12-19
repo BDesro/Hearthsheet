@@ -42,6 +42,8 @@ public sealed class PlayViewModel : Observable
         LongRest = new RelayCommand(DoLongRest);
         RollAttack = new RelayCommand(DoRollAttack, p => p is Attack);
         UseResource = new RelayCommand(DoUseResource, p => p is Resource);
+        SpendResource = new RelayCommand<ResourceSpend>(s => Act($"Spend {s.Amount} {s.Resource.Name}", c => c.SpendResource(s.Resource, s.Amount)),
+            s => s.Amount > 0 && s.Resource.Current >= s.Amount);
         RestoreResource = new RelayCommand<Resource>(r => Act($"Restore {r.Name}", c =>
         {
             c.RestoreResource(r);
@@ -129,6 +131,8 @@ public sealed class PlayViewModel : Observable
     public ICommand RollAttack { get; }
     public ICommand UseResource { get; }
     public ICommand RestoreResource { get; }
+    /// <summary>Spends several uses at once; parameter <see cref="ResourceSpend"/>.</summary>
+    public ICommand SpendResource { get; }
     public ICommand ToggleSlot { get; }
     public ICommand TogglePactSlot { get; }
     public ICommand CastSpell { get; }
@@ -265,3 +269,6 @@ public sealed class PlayViewModel : Observable
 }
 
 public sealed record QuickAddResult(string Name, object? Kind, string Description);
+
+/// <summary>The parameter for <see cref="PlayViewModel.SpendResource"/>.</summary>
+public sealed record ResourceSpend(Resource Resource, int Amount);
