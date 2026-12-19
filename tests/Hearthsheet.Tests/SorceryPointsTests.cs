@@ -169,4 +169,118 @@ public class SorceryPointsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => SorceryPoints.SlotCost(6));
         Assert.Throws<ArgumentOutOfRangeException>(() => SorceryPoints.SlotCost(0));
     }
+
+    // ---- Font of Magic, created slots, Sorcerous Restoration ----
+
+    private static readonly RestService Rest = RestService.CreateDefault();
+
+    [Fact]
+    public void CreatedSlot_AddsAvailable_AndCastingSpendsIt()
+    {
+        var c = Sorcerer(5); // level 3 slots: 2
+        var l3 = c.Spellcasting.SlotLevel(3);
+        l3.Expended = 2;
+        Assert.Equal("Created a level 3 slot for 5 sorcery points (0/5 left).", c.CreateSpellSlot(3));
+        Assert.Equal((1, 1), (l3.Created, l3.Available));
+        Assert.StartsWith("Cast Fireball using a level 3 slot.", c.CastSpell(new Spell { Name = "Fireball", Level = 3 }));
+        Assert.Equal((0, 3), (l3.Available, l3.Expended));
+    }
+
+    [Fact]
+    public void LongRest_ClearsCreatedSlots_ShortRestKeepsThem()
+    {
+        var c = Sorcerer(5);
+        c.CreateSpellSlot(1);
+        Rest.Rest(c, RestKind.Short);
+        Assert.Equal(1, c.Spellcasting.SlotLevel(1).Created);
+        var report = Rest.Rest(c, RestKind.Long);
+        Assert.Equal(0, c.Spellcasting.SlotLevel(1).Created);
+        Assert.Contains("Created slots faded: 1.", report.Changes);
+    }
+
+    [Fact]
+    public void Recompute_KeepsCreatedSlots()
+    {
+        var c = Sorcerer(5);
+        var l1 = c.Spellcasting.SlotLevel(1); // 4 slots
+        c.CreateSpellSlot(1);
+        l1.Expended = 5;
+        c.Identity.Classes[0].Level = 6;
+        CharacterFactory.RecomputeSlots(c);
+        Assert.Equal((1, 5, 0), (l1.Created, l1.Expended, l1.Available));
+        c.Identity.Classes[0].Level = 1; // 2 slots: expended clamps to 2 + 1 created
+        CharacterFactory.RecomputeSlots(c);
+        Assert.Equal((1, 3), (l1.Created, l1.Expended));
+    }
+
+    [Fact]
+    public void SlotToPoints_ExpendsSlot_AndCapsWithNote()
+    {
+        var c = Sorcerer(5);
+        Pool(c).Current = 3;
+        Assert.Equal("Converted a level 2 slot into 2 sorcery points (5/5).", c.ConvertSlotToPoints(2));
+        Assert.Equal(1, c.Spellcasting.SlotLevel(2).Expended);
+        Pool(c).Current = 4;
+        Assert.Equal("Converted a level 3 slot into 3 sorcery points (5/5) (2 points lost to the cap).", c.ConvertSlotToPoints(3));
+    }
+
+    [Fact]
+    public void SlotToPoints_RefusesWhenFull_SpendingNoSlot()
+    {
+        var c = Sorcerer(5);
+        Assert.Equal("Sorcery Points is already full.", c.ConvertSlotToPoints(1));
+        Assert.Equal(0, c.Spellcasting.SlotLevel(1).Expended);
+        Pool(c).Current = 0;
+        Assert.Equal("No level 6 slot available.", c.ConvertSlotToPoints(6));
+        Assert.Equal("No sorcery points pool.", new Character().ConvertSlotToPoints(1));
+    }
+
+    [Fact]
+    public void SlotToPoints_AcceptsPactSlots()
+    {
+        var c = Sorcerer(5);
+        c.Spellcasting.PactSlots.Level = 2;
+        c.Spellcasting.PactSlots.Maximum = 1;
+        Pool(c).Current = 0;
+        Assert.Equal("Converted a level 2 pact slot into 2 sorcery points (2/5).", c.ConvertSlotToPoints(2, pact: true));
+        Assert.Equal(1, c.Spellcasting.PactSlots.Expended);
+        Assert.Equal("No level 2 pact slot available.", c.ConvertSlotToPoints(2, pact: true));
+    }
+
+    [Fact]
+    public void PointsToSlot_CostsTable_AndRefusesLevel6()
+    {
+        var c = Sorcerer(20);
+        Assert.Equal("Created a level 5 slot for 7 sorcery points (13/20 left).", c.CreateSpellSlot(5));
+        Assert.Equal("Font of Magic creates slots of level 1 to 5.", c.CreateSpellSlot(6));
+        Assert.Equal(13, Pool(c).Current);
+    }
+
+    [Fact]
+    public void PointsToSlot_RefusesWhenShort_SpendingNothing()
+    {
+        var c = Sorcerer(5);
+        Pool(c).Current = 4;
+        Assert.Equal("A level 3 slot costs 5 sorcery points; 4 left.", c.CreateSpellSlot(3));
+        Assert.Equal((4, 0), (Pool(c).Current, c.Spellcasting.SlotLevel(3).Created));
+        Assert.Equal("No sorcery points pool.", new Character().CreateSpellSlot(1));
+    }
+
+    [Fact]
+    public void Restoration_OnlyAt20_OnlyShortRest()
+    {
+        var c = Sorcerer(19);
+        Pool(c).Current = 3;
+        Rest.Rest(c, RestKind.Short);
+        Assert.Equal(3, Pool(c).Current);
+
+        c = Sorcerer(20);
+        Pool(c).Current = 3;
+        var report = Rest.Rest(c, RestKind.Short);
+        Assert.Equal(7, Pool(c).Current);
+        Assert.Contains("Sorcerous Restoration: Sorcery Points 3 → 7/20.", report.Changes);
+        Pool(c).Current = 18;
+        Rest.Rest(c, RestKind.Short);
+        Assert.Equal(20, Pool(c).Current);
+    }
 }

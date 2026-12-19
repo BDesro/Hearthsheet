@@ -139,6 +139,36 @@ public sealed partial class Character
         return Combat.CurrentHp - before;
     }
 
+    /// <summary>Font of Magic: expend one slot (a pact slot when <paramref name="pact"/>) for that many sorcery points, capped at the maximum.</summary>
+    public string ConvertSlotToPoints(int slotLevel, bool pact = false)
+    {
+        if (SorceryPoints.Pool(this) is not { } pool) return "No sorcery points pool.";
+        if (pool.Current >= pool.Maximum) return $"{pool.Name} is already full.";
+        var kind = pact ? "pact slot" : "slot";
+        if (pact)
+        {
+            if (Spellcasting.PactSlots.Level != slotLevel || !ExpendPactSlot()) return $"No level {slotLevel} pact slot available.";
+        }
+        else if (slotLevel is < 1 or > 9 || !ExpendSpellSlot(slotLevel)) return $"No level {slotLevel} slot available.";
+        var gained = Math.Min(slotLevel, pool.Maximum - pool.Current);
+        pool.Current += gained;
+        var lost = slotLevel - gained;
+        return $"Converted a level {slotLevel} {kind} into {slotLevel} sorcery points ({pool.Current}/{pool.Maximum})" +
+               (lost > 0 ? $" ({lost} point{(lost == 1 ? "" : "s")} lost to the cap)." : ".");
+    }
+
+    /// <summary>Font of Magic: spend sorcery points for a created slot of level 1–5, which fades on a long rest.</summary>
+    public string CreateSpellSlot(int slotLevel)
+    {
+        if (SorceryPoints.Pool(this) is not { } pool) return "No sorcery points pool.";
+        if (slotLevel is < 1 or > 5) return "Font of Magic creates slots of level 1 to 5.";
+        var cost = SorceryPoints.SlotCost(slotLevel);
+        if (pool.Current < cost) return $"A level {slotLevel} slot costs {cost} sorcery points; {pool.Current} left.";
+        pool.Current -= cost;
+        Spellcasting.SlotLevel(slotLevel).Created++;
+        return $"Created a level {slotLevel} slot for {cost} sorcery points ({pool.Current}/{pool.Maximum} left).";
+    }
+
     /// <summary>Spends several uses in one action ("Used 3 Sorcery Points (4/7 left)."); refused, spending nothing, if too few are left.</summary>
     public string SpendResource(Resource resource, int amount)
     {

@@ -219,7 +219,7 @@ public static class CharacterFactory
             foreach (var slot in c.Spellcasting.Slots)
             {
                 slot.Maximum = slots[slot.Level - 1];
-                slot.Expended = Math.Min(slot.Expended, slot.Maximum);
+                slot.Expended = Math.Min(slot.Expended, slot.Maximum + slot.Created);
             }
         }
         if (classes.Where(e => e.Caster == CasterType.Pact).Sum(e => e.Level) is > 0 and var pact)

@@ -299,8 +299,11 @@ public sealed class SpellSlotLevel : Observable
 {
     public int Level { get; set => SetClamped(ref field, value, 1, 9); } = 1;
     public int Maximum { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
+    /// <summary>Spent slots, created ones included; may exceed <see cref="Maximum"/> by up to <see cref="Created"/>.</summary>
     public int Expended { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
-    public int Available => Math.Max(0, Maximum - Expended);
+    /// <summary>Extra slots made with Font of Magic; they fade on a long rest.</summary>
+    public int Created { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
+    public int Available => Math.Max(0, Maximum + Created - Expended);
 }
 
 /// <summary>Warlock Pact Magic: all slots share one level and come back on any rest.</summary>
