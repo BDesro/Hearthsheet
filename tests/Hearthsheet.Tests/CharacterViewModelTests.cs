@@ -201,6 +201,14 @@ public class CharacterViewModelTests
         Assert.Equal(0, _dialogs.QuickAddCalls);
     }
 
+    [Fact]
+    public void AddSpellFromList_CustomAddsABlankSpellRow()
+    {
+        _dialogs.SpellPickerAnswer = true;
+        _vm.AddSpellFromList.Execute(null);
+        Assert.Single(_vm.Character.Spellcasting.Spells, s => s.Name == "New spell" && s.Level == 1);
+    }
+
     private sealed class FakeDialogs : IDialogs
     {
         public bool ConfirmAnswer { get; set; }

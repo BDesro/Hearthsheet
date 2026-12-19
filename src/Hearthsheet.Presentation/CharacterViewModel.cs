@@ -60,7 +60,10 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Name = p is ProficiencyCategory.Weapon ? "" : "New proficiency",
         }));
         AddSpell = new RelayCommand(p => c.Spellcasting.Spells.Add(new Spell { Name = "New spell", Level = p is int l ? l : 0 }));
-        AddSpellFromList = new RelayCommand(() => _dialogs.SpellPickerAsync(new SpellPickerViewModel(c)));
+        AddSpellFromList = new RelayCommand(async () =>
+        {
+            if (await _dialogs.SpellPickerAsync(new SpellPickerViewModel(c))) AddSpell.Execute(1); // "Custom spell…": a blank row to fill in
+        });
         AddResource = new RelayCommand(() => c.Resources.Add(new Resource { Name = "New resource" }));
         AddEffect = new RelayCommand(() => c.Effects.Add(new Effect { Name = "New effect" }));
         AddModifier = new RelayCommand(p => (p switch
