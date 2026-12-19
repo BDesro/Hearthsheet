@@ -324,6 +324,8 @@ public sealed class Spellcasting : Observable
     public ObservableCollection<SpellSlotLevel> Slots { get; init; } =
         [.. Enumerable.Range(1, 9).Select(l => new SpellSlotLevel { Level = l })];
     public ObservableCollection<Spell> Spells { get; init; } = [];
+    /// <summary>Names of the Metamagic options the character knows (see MetamagicCatalog).</summary>
+    public ObservableCollection<string> Metamagic { get; init; } = [];
 
     public SpellSlotLevel SlotLevel(int level) => Slots.First(s => s.Level == level);
 }

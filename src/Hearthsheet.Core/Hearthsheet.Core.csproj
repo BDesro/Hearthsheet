@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Content\spells.json" LogicalName="Hearthsheet.Core.Content.spells.json" />
+    <EmbeddedResource Include="Content\metamagic.json" LogicalName="Hearthsheet.Core.Content.metamagic.json" />
   </ItemGroup>
 
   <ItemGroup>

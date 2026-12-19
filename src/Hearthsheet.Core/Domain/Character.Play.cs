@@ -1,3 +1,4 @@
+using Hearthsheet.Core.Content;
 using Hearthsheet.Core.Rules;
 
 namespace Hearthsheet.Core.Domain;
@@ -239,12 +240,30 @@ public sealed partial class Character
     /// above the requested level. Concentration spells replace any current concentration. A spell with
     /// modifiers puts them on the caster as an effect, which ends with the concentration or on a long rest.
     /// </summary>
-    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
+    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false, IReadOnlyList<string>? metamagic = null)
     {
+        // Metamagic is checked before anything is spent; the points go only once the slot is.
+        var options = asRitual ? [] : metamagic ?? [];
+        Resource? pool = null;
+        var cost = 0;
+        var name = spell.Name;
+        if (options.Count > 0)
+        {
+            pool = SorceryPoints.Pool(this);
+            if (pool is null) return "No sorcery points pool.";
+            if (options.FirstOrDefault(o => MetamagicCatalog.Find(o) is null) is { } unknown) return $"Unknown Metamagic option: {unknown.Trim()}.";
+            if (!MetamagicCatalog.IsValidCombination(options)) return "Only one Metamagic option per spell (Empowered can be added to another).";
+            var chosen = options.Select(o => MetamagicCatalog.Find(o)!).ToList();
+            cost = chosen.Sum(o => MetamagicCatalog.CostFor(o, spell));
+            var names = string.Join(", ", chosen.Select(o => o.Name));
+            if (pool.Current < cost) return $"{names} needs {cost} sorcery points; {pool.Current} left.";
+            name = $"{spell.Name} ({names}, {cost} sorcery point{(cost == 1 ? "" : "s")})";
+        }
+
         string result;
         if (spell.Level == 0 || (asRitual && spell.Ritual))
         {
-            result = asRitual ? $"Cast {spell.Name} as a ritual." : $"Cast {spell.Name}.";
+            result = asRitual ? $"Cast {name} as a ritual." : $"Cast {name}.";
         }
         else
         {
@@ -256,14 +275,19 @@ public sealed partial class Character
             if (usePact)
             {
                 pact.Expended++;
-                result = $"Cast {spell.Name} using a level {pact.Level} pact slot.";
+                result = $"Cast {name} using a level {pact.Level} pact slot.";
             }
             else if (slot is null) return $"No spell slot of level {minimum} or higher available for {spell.Name}.";
             else
             {
                 slot.Expended++;
-                result = $"Cast {spell.Name} using a level {slot.Level} slot.";
+                result = $"Cast {name} using a level {slot.Level} slot.";
             }
+        }
+        if (pool is not null)
+        {
+            pool.Current -= cost;
+            result += $" {pool.Name} {pool.Current}/{pool.Maximum} left.";
         }
         if (spell.Concentration)
         {
