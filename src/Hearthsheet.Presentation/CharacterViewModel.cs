@@ -60,6 +60,10 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Name = p is ProficiencyCategory.Weapon ? "" : "New proficiency",
         }));
         AddSpell = new RelayCommand(p => c.Spellcasting.Spells.Add(new Spell { Name = "New spell", Level = p is int l ? l : 0 }));
+        AddSpellFromList = new RelayCommand(async () =>
+        {
+            if (await _dialogs.SpellPickerAsync(new SpellPickerViewModel(c))) AddSpell.Execute(1); // "Custom spell…": a blank row to fill in
+        });
         AddResource = new RelayCommand(() => c.Resources.Add(new Resource { Name = "New resource" }));
         AddEffect = new RelayCommand(() => c.Effects.Add(new Effect { Name = "New effect" }));
         AddModifier = new RelayCommand(p => (p switch
@@ -67,6 +71,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Item i => i.Modifiers,
             Effect e => e.Modifiers,
             Feature f => f.Modifiers,
+            Spell s => s.Modifiers,
             _ => null,
         })?.Add(new Modifier { Target = StatTargets.ArmorClass, Value = 1 }));
         RemoveEntry = new RelayCommand(RemoveEntryWithConfirmation, p => p is not null);
@@ -165,6 +170,8 @@ public sealed class CharacterViewModel : Observable, IDisposable
     public ICommand AddFeature { get; }
     public ICommand AddProficiency { get; }
     public ICommand AddSpell { get; }
+    /// <summary>Opens the built-in spell list.</summary>
+    public ICommand AddSpellFromList { get; }
     public ICommand AddResource { get; }
     public ICommand AddEffect { get; }
     public ICommand AddModifier { get; }
@@ -266,7 +273,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
             Resource r => (c.Resources, r.Name),
             Effect e => (c.Effects, e.Name),
             Modifier m => ((IList?)c.Items.Concat(c.WondrousItems).Select(i => i.Modifiers).Concat(c.Effects.Select(e => e.Modifiers))
-                .Concat(c.Features.Select(f => f.Modifiers)).FirstOrDefault(list => list.Contains(m)), $"{m.Target} modifier"),
+                .Concat(c.Features.Select(f => f.Modifiers)).Concat(c.Spellcasting.Spells.Select(s => s.Modifiers)).FirstOrDefault(list => list.Contains(m)), $"{m.Target} modifier"),
             _ => (null, ""),
         };
         if (list is null) return;

@@ -277,6 +277,20 @@ public sealed class Spell : Observable
     public string HigherLevels { get; set => Set(ref field, value ?? ""); } = "";
     /// <summary>The class this spell is cast as; blank means the primary caster.</summary>
     public string Class { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>Dice rolled on a cast, e.g. "8d6 fire" or "3d4 + 3 force".</summary>
+    public string Damage { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>Dice added per slot level above the spell's, e.g. "1d6" for Fireball; untyped joins the first damage type.</summary>
+    public string UpcastDamage { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>The dice are healing (Cure Wounds, Healing Word), not damage.</summary>
+    public bool Healing { get; set => Set(ref field, value); }
+    /// <summary>Adds the spellcasting ability modifier to the roll (1d8 + modifier).</summary>
+    public bool AddAbilityModifier { get; set => Set(ref field, value); }
+    /// <summary>Casting rolls a spell attack (d20 + spell attack bonus).</summary>
+    public bool SpellAttack { get; set => Set(ref field, value); }
+    /// <summary>The saving throw targets make against the spell save DC; null is none.</summary>
+    public Ability? Save { get; set => Set(ref field, value); }
+    /// <summary>Applied to the caster as an effect when cast (Mage Armor, Shield, Bless on yourself…).</summary>
+    public ObservableCollection<Modifier> Modifiers { get; init; } = [];
 }
 
 public sealed class SpellSlotLevel : Observable

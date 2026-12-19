@@ -160,6 +160,58 @@ public static class CharacterRules
         ? Resolve(c, 8 + ProficiencyBonus(c) + AbilityModifier(c, a), StatTargets.SpellDc)
         : null;
 
+    /// <summary>Cantrip damage dice multiplier by character level: ×2 at 5, ×3 at 11, ×4 at 17.</summary>
+    public static int CantripTier(Character c) => TotalLevel(c) switch { >= 17 => 4, >= 11 => 3, >= 5 => 2, _ => 1 };
+
+    /// <summary>Slot levels the spell can be cast at right now (regular or pact slots), lowest first; empty for a cantrip.</summary>
+    public static IReadOnlyList<int> CastLevels(Character c, Spell spell)
+    {
+        if (spell.Level == 0) return [];
+        var pact = c.Spellcasting.PactSlots;
+        return c.Spellcasting.Slots.Where(s => s.Available > 0).Select(s => s.Level)
+            .Append(pact.Available > 0 ? pact.Level : 0)
+            .Where(l => l >= spell.Level).Distinct().Order().ToList();
+    }
+
+    /// <summary>
+    /// The spell's damage when cast at <paramref name="castLevel"/>: cantrip dice multiplied by <see cref="CantripTier"/>,
+    /// <see cref="Spell.UpcastDamage"/> added once per level above the spell's, then the spellcasting ability modifier
+    /// when <see cref="Spell.AddAbilityModifier"/>. Null when the damage text isn't plain dice.
+    /// </summary>
+    public static IReadOnlyList<DamagePart>? SpellDamageParts(Character c, Spell spell, int castLevel)
+    {
+        if (ScaledSpellDice(c, spell, castLevel) is not { } parts) return null;
+        if (!spell.AddAbilityModifier || CasterFor(c, spell)?.SpellcastingAbility is not { } a) return parts;
+        var mod = AbilityModifier(c, a);
+        return parts.Count == 0 ? [new DamagePart("", [], mod)] : [parts[0] with { Flat = parts[0].Flat + mod }, .. parts.Skip(1)];
+    }
+
+    private static IReadOnlyList<DamagePart>? ScaledSpellDice(Character c, Spell spell, int castLevel)
+    {
+        if (DamageText.TryParse(spell.Damage) is not { } parts) return null;
+        if (spell.Level == 0)
+        {
+            var tier = CantripTier(c);
+            return [.. parts.Select(p => p with { Dice = [.. p.Dice.Select(d => d with { Count = d.Count * tier })] })];
+        }
+        var extra = castLevel - spell.Level;
+        if (extra <= 0 || DamageText.TryParse(spell.UpcastDamage) is not { Count: > 0 } upcast) return parts;
+        var result = parts.ToList();
+        foreach (var u in upcast)
+        {
+            var type = u.Type.Length > 0 ? u.Type : result.FirstOrDefault()?.Type ?? "";
+            var dice = u.Dice.Select(d => d with { Count = d.Count * extra }).ToList();
+            var at = result.FindIndex(p => string.Equals(p.Type, type, StringComparison.OrdinalIgnoreCase));
+            if (at >= 0) result[at] = result[at] with { Dice = Combine([.. result[at].Dice, .. dice]), Flat = result[at].Flat + u.Flat * extra };
+            else result.Add(new DamagePart(type, dice, u.Flat * extra));
+        }
+        return result;
+
+        // 8d6 + 2d6 reads (and rolls) as 10d6.
+        static List<DiceTerm> Combine(List<DiceTerm> dice) =>
+            [.. dice.GroupBy(d => d.Sides).Select(g => new DiceTerm(g.Sum(d => d.Count), g.Key))];
+    }
+
     public static int? SpellAttackBonus(Character c) => PrimaryCaster(c) is { } e ? SpellAttackBonus(c, e) : null;
     public static int? SpellAttackBonus(Character c, Spell spell) => CasterFor(c, spell) is { } e ? SpellAttackBonus(c, e) : null;
     public static int? SpellAttackBonus(Character c, ClassLevel e) => e.SpellcastingAbility is { } a

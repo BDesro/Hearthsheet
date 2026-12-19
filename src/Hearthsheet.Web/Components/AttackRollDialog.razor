@@ -9,6 +9,23 @@
     <h2 id="dialog-title">@Vm.Name <span class="muted">@Vm.BonusText</span></h2>
     <p class="hint">Roll your physical dice and type them in, or let the app roll whatever is still empty.</p>
 
+    @if (Vm.HasCastLevels)
+    {
+        <label>Cast at level
+            <select value="@Vm.CastLevel" @onchange="e => Vm.CastLevel = int.Parse((string)e.Value!)">
+                @foreach (var level in Vm.CastLevels)
+                {
+                    <option value="@level">@level</option>
+                }
+            </select>
+        </label>
+    }
+    @if (Vm.SaveText.Length > 0)
+    {
+        <p><strong>@Vm.SaveText</strong></p>
+    }
+    @if (Vm.HasAttackRoll)
+    {
     <fieldset class="plain">
         <legend>Roll type</legend>
         <div class="chips">
@@ -38,6 +55,7 @@
     <p role="status"><strong>@Vm.ToHitText</strong></p>
     <label class="inline"><input type="checkbox" checked="@Vm.IsCritical" @onchange="e => Vm.IsCritical = (bool)(e.Value ?? false)" />
         Critical hit (doubles the damage dice)</label>
+    }
 
     @for (var i = 0; i < Vm.Boxes.Count; i++)
     {
@@ -72,6 +90,11 @@
         }
     }
 
+    @if (Vm.IsHealing)
+    {
+        <label class="inline"><input type="checkbox" checked="@Vm.ApplyToSelf" @onchange="e => Vm.ApplyToSelf = (bool)(e.Value ?? false)" />
+            Heal me by the total</label>
+    }
     <p role="status" class="attack-totals"><strong>@Vm.TotalsText</strong></p>
 
     <div class="dialog-buttons">
