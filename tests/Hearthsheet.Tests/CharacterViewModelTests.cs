@@ -265,6 +265,31 @@ public class CharacterViewModelTests
             vm.Play.SlotsToCreate.Select(s => s.Label));
     }
 
+    private void Pump()
+    {
+        while (_posted.TryDequeue(out var a)) a();
+    }
+
+    [Fact]
+    public void ConvertChoice_SurvivesRefresh_AndFallsBackWhenItsSlotIsGone()
+    {
+        var vm = SorcererVm();
+        SorceryPoints.Pool(vm.Character)!.Current = 0;
+        Pump();
+        Assert.Equal("Level 1", vm.Play.ConvertChoice!.Label);
+        var list = vm.Play.SlotsToConvert;
+        vm.Play.ConvertChoice = list.Single(s => s.Level == 4);
+        vm.Play.ConvertChoice = null; // WPF clears SelectedItem when ItemsSource is replaced
+        vm.Character.Combat.CurrentHp -= 1;
+        Pump();
+        Assert.Same(list, vm.Play.SlotsToConvert);
+        Assert.Equal(4, vm.Play.ConvertChoice!.Level);
+        vm.Play.ConvertSlotToPoints.Execute(null); // no parameter: the current choice
+        Assert.EndsWith("Converted a level 4 slot into 4 sorcery points (4/7).", vm.Play.ActivityLog[0]);
+        Pump();
+        Assert.Equal("Level 1", vm.Play.ConvertChoice!.Label);
+    }
+
     [Fact]
     public void Pips_ShowCreatedSlots()
     {

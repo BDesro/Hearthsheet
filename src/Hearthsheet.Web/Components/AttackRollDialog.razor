@@ -66,12 +66,12 @@
         }
     </div>
     <p role="status"><strong>@Vm.ToHitText</strong></p>
-    @if (Vm.HasRolls)
-    {
     <label class="inline"><input type="checkbox" checked="@Vm.IsCritical" @onchange="e => Vm.IsCritical = (bool)(e.Value ?? false)" />
         Critical hit (doubles the damage dice)</label>
     }
 
+    @if (Vm.HasRolls)
+    {
     @for (var i = 0; i < Vm.Boxes.Count; i++)
     {
         var box = Vm.Boxes[i];

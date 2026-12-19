@@ -146,10 +146,9 @@
                     {
                         <li class="row font-of-magic">
                             <span class="row-name"><small>Font of Magic</small></span>
-                            @if (P.SlotsToConvert.Count > 0)
+                            @if (P.ConvertChoice is { } toConvert)
                             {
-                                var toConvert = P.SlotsToConvert[Math.Min(_convertIndex, P.SlotsToConvert.Count - 1)];
-                                <select aria-label="Slot to turn into sorcery points" @onchange="e => _convertIndex = int.Parse((string)e.Value!)">
+                                <select aria-label="Slot to turn into sorcery points" @onchange="e => P.ConvertChoice = P.SlotsToConvert[int.Parse((string)e.Value!)]">
                                     @for (var i = 0; i < P.SlotsToConvert.Count; i++)
                                     {
                                         <option value="@i" selected="@(P.SlotsToConvert[i] == toConvert)">@P.SlotsToConvert[i].Label</option>
@@ -337,7 +336,6 @@
     private static bool Off(ICommand command, object? parameter = null) => !command.CanExecute(parameter);
 
     private readonly Dictionary<Resource, int> _spend = [];
-    private int _convertIndex;
     private int _createIndex;
 
     private int SpendAmount(Resource r) => _spend.TryGetValue(r, out var n) ? n : 2;

@@ -239,10 +239,10 @@
                         </ItemsControl>
                         <WrapPanel Margin="0,4,0,0" Visibility="{Binding Play.SorceryPool, Converter={StaticResource VisibleWhen}}">
                             <TextBlock Text="Font of Magic" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <ComboBox x:Name="ConvertPick" ItemsSource="{Binding Play.SlotsToConvert}" DisplayMemberPath="Label" SelectedIndex="0" MinWidth="90"
+                            <ComboBox ItemsSource="{Binding Play.SlotsToConvert}" DisplayMemberPath="Label" SelectedItem="{Binding Play.ConvertChoice}" MinWidth="90"
                                       AutomationProperties.Name="Slot to turn into sorcery points" />
                             <Button Content="Slot → points" Margin="4,0,10,0" Padding="8,3" Command="{Binding Play.ConvertSlotToPoints}"
-                                    CommandParameter="{Binding SelectedItem, ElementName=ConvertPick}" AutomationProperties.Name="Turn the picked slot into sorcery points" />
+                                    AutomationProperties.Name="Turn the picked slot into sorcery points" />
                             <ComboBox x:Name="CreatePick" ItemsSource="{Binding Play.SlotsToCreate}" DisplayMemberPath="Label" SelectedIndex="0" MinWidth="120"
                                       AutomationProperties.Name="Slot level to create from sorcery points" />
                             <Button Content="Points → slot" Margin="4,0,0,0" Padding="8,3" Command="{Binding Play.CreateSpellSlot}"
