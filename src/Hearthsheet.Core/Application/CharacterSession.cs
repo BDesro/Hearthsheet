@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Hearthsheet.Core.Content;
 using Hearthsheet.Core.Domain;
+using Hearthsheet.Core.Rules;
 
 namespace Hearthsheet.Core.Application;
 
@@ -26,6 +27,7 @@ public sealed class CharacterSession : IDisposable
         _tracker = new ChangeTracker(character, OnChanged);
         character.Identity.Classes.CollectionChanged += OnClassesChanged;
         foreach (var entry in character.Identity.Classes) Watch(entry);
+        SorceryPoints.Sync(character); // an existing Sorcerer gets its pool on open; slots are left as saved
     }
 
     public Character Character { get; }
@@ -64,7 +66,7 @@ public sealed class CharacterSession : IDisposable
     private void OnClassChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not ClassLevel entry) return;
-        if (e.PropertyName is nameof(ClassLevel.Caster) or nameof(ClassLevel.Level)) CharacterFactory.RecomputeSlots(Character);
+        if (e.PropertyName is nameof(ClassLevel.Caster) or nameof(ClassLevel.Level) or nameof(ClassLevel.Name)) CharacterFactory.RecomputeSlots(Character);
         if (e.PropertyName != nameof(ClassLevel.Name)) return;
 
         // A blank name is mid-edit: keep the old one so the next keystroke still finds its spells.

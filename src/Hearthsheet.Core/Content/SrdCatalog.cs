@@ -207,8 +207,11 @@ public static class CharacterFactory
     }
 
     /// <summary>Recomputes only what has a source (spec 6): regular slots if a Full/Half/Third entry exists, pact slots if a Pact entry does.</summary>
-    internal static void RecomputeSlots(Character c)
+    public static void RecomputeSlots(Character c) => RecomputeSlots(c, grantNewPoints: false);
+
+    private static void RecomputeSlots(Character c, bool grantNewPoints)
     {
+        SorceryPoints.Sync(c, grantNewPoints);
         var classes = c.Identity.Classes;
         if (classes.Any(e => e.Caster is CasterType.Full or CasterType.Half or CasterType.Third))
         {
@@ -304,7 +307,7 @@ public static class CharacterFactory
         c.Combat.CurrentHp += gain;
         report.Changes.Add($"{entry.Name} is now level {entry.Level} (total {CharacterRules.TotalLevel(c)}); +{gain} maximum HP.");
 
-        RecomputeSlots(c);
+        RecomputeSlots(c, grantNewPoints: true);
         report.NeedsAttention.Add($"Add {entry.Name} {entry.Level} features by hand.");
         return report;
     }

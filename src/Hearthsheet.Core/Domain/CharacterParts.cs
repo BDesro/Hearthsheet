@@ -240,6 +240,8 @@ public sealed class Currency : Observable
 public sealed class Resource : Observable
 {
     public string Name { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>Non-empty for a pool the app manages from the character's classes (e.g. "Sorcerer"); empty for the player's own.</summary>
+    public string Source { get; set => Set(ref field, value ?? ""); } = "";
     public int Maximum { get; set => SetClamped(ref field, value, 0, 999); } = 1;
     public int Current { get; set => SetClamped(ref field, value, 0, 999); } = 1;
     public RecoveryTiming Recovery { get; set => Set(ref field, value); } = RecoveryTiming.LongRest;
