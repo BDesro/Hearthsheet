@@ -214,6 +214,14 @@ public class SorceryPointsTests
     }
 
     [Fact]
+    public void SlotToPoints_OnePoint_IsSingular()
+    {
+        var c = Sorcerer(5);
+        Pool(c).Current = 4;
+        Assert.Equal("Converted a level 1 slot into 1 sorcery point (5/5).", c.ConvertSlotToPoints(1));
+    }
+
+    [Fact]
     public void SlotToPoints_ExpendsSlot_AndCapsWithNote()
     {
         var c = Sorcerer(5);

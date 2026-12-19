@@ -2,9 +2,11 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Hearthsheet.Presentation;assembly=Hearthsheet.Presentation"
-             xmlns:domain="clr-namespace:Hearthsheet.Core.Domain;assembly=Hearthsheet.Core">
+             xmlns:domain="clr-namespace:Hearthsheet.Core.Domain;assembly=Hearthsheet.Core"
+             xmlns:mvvm="clr-namespace:Hearthsheet.App.Mvvm">
     <!-- Session dashboard. Every button is a PlayViewModel command that calls domain logic. -->
     <UserControl.Resources>
+        <mvvm:ResourceSpendConverter x:Key="ResourceSpend" />
         <Style x:Key="Stat" TargetType="StackPanel">
             <Setter Property="Margin" Value="0,0,18,0" />
         </Style>
@@ -29,6 +31,9 @@
         <ControlTemplate x:Key="PipTemplate" TargetType="Button">
             <Ellipse x:Name="Pip" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Accent}" StrokeThickness="2" />
             <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsCreated}" Value="True">
+                    <Setter TargetName="Pip" Property="StrokeDashArray" Value="1.5 1" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsExpended}" Value="True">
                     <Setter TargetName="Pip" Property="Fill" Value="Transparent" />
                     <Setter TargetName="Pip" Property="Stroke" Value="{DynamicResource LineStrong}" />
@@ -214,11 +219,35 @@
                                             <Button Content="+" Width="30" Padding="0"
                                                     Command="{Binding DataContext.Play.RestoreResource, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
                                                     AutomationProperties.Name="{Binding Name, StringFormat=Restore one {0}}" />
+                                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0" Visibility="{Binding Maximum, Converter={StaticResource VisibleWhen}, ConverterParameter=Many}">
+                                                <TextBox x:Name="SpendAmount" Text="2" Width="34" VerticalContentAlignment="Center"
+                                                         AutomationProperties.Name="{Binding Name, StringFormat=How many {0} to spend}" />
+                                                <Button Content="Spend" Margin="4,0,0,0" Padding="8,3"
+                                                        Command="{Binding DataContext.Play.SpendResource, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        AutomationProperties.Name="{Binding Name, StringFormat=Spend the typed number of {0}}">
+                                                    <Button.CommandParameter>
+                                                        <MultiBinding Converter="{StaticResource ResourceSpend}">
+                                                            <Binding /><Binding Path="Text" ElementName="SpendAmount" />
+                                                        </MultiBinding>
+                                                    </Button.CommandParameter>
+                                                </Button>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <WrapPanel Margin="0,4,0,0" Visibility="{Binding Play.SorceryPool, Converter={StaticResource VisibleWhen}}">
+                            <TextBlock Text="Font of Magic" FontSize="11" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="ConvertPick" ItemsSource="{Binding Play.SlotsToConvert}" DisplayMemberPath="Label" SelectedIndex="0" MinWidth="90"
+                                      AutomationProperties.Name="Slot to turn into sorcery points" />
+                            <Button Content="Slot → points" Margin="4,0,10,0" Padding="8,3" Command="{Binding Play.ConvertSlotToPoints}"
+                                    CommandParameter="{Binding SelectedItem, ElementName=ConvertPick}" AutomationProperties.Name="Turn the picked slot into sorcery points" />
+                            <ComboBox x:Name="CreatePick" ItemsSource="{Binding Play.SlotsToCreate}" DisplayMemberPath="Label" SelectedIndex="0" MinWidth="120"
+                                      AutomationProperties.Name="Slot level to create from sorcery points" />
+                            <Button Content="Points → slot" Margin="4,0,0,0" Padding="8,3" Command="{Binding Play.CreateSpellSlot}"
+                                    CommandParameter="{Binding SelectedItem, ElementName=CreatePick}" AutomationProperties.Name="Create the picked slot from sorcery points" />
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
 
@@ -232,7 +261,7 @@
                         <ItemsControl ItemsSource="{Binding SpellLevels}" IsTabStop="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:SpellLevelRow}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding Slot.Maximum, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4" Visibility="{Binding HasSlots, Converter={StaticResource VisibleWhen}}">
                                         <TextBlock Text="{Binding Level, StringFormat=Level {0}}" Width="56" VerticalAlignment="Center" />
                                         <ItemsControl ItemsSource="{Binding Pips}" IsTabStop="False">
                                             <ItemsControl.ItemsPanel>
@@ -241,8 +270,8 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type vm:SlotPip}">
                                                     <Button Command="{Binding DataContext.Play.ToggleSlot, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
-                                                            Width="22" Height="22" Margin="0,0,4,0" Padding="0" MinHeight="0" Template="{StaticResource PipTemplate}" ToolTip="Click to expend or restore a slot"
-                                                            AutomationProperties.Name="{Binding Level, StringFormat=Level {0} spell slot}">
+                                                            Width="22" Height="22" Margin="0,0,4,0" Padding="0" MinHeight="0" Template="{StaticResource PipTemplate}" ToolTip="{Binding Description}"
+                                                            AutomationProperties.Name="{Binding Description}">
                                                     </Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

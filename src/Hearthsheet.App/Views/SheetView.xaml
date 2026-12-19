@@ -78,6 +78,8 @@
                                 <TextBlock Text="used" FontSize="9" Foreground="{StaticResource SheetFaint}" VerticalAlignment="Center" Margin="4,0,3,0" />
                                 <TextBox Style="{StaticResource SheetNumber}" Width="26" FontSize="11" Text="{Binding Slot.Expended}"
                                          AutomationProperties.Name="Slots expended" />
+                                <TextBlock Text="{Binding Slot.Created, StringFormat=+{0} created}" FontSize="9" Foreground="{StaticResource SheetFaint}" VerticalAlignment="Center" Margin="4,0,0,0"
+                                           ToolTip="Font of Magic slots; they fade on a long rest" Visibility="{Binding Slot.Created, Converter={StaticResource VisibleWhen}, FallbackValue=Collapsed}" />
                             </StackPanel>
                         </StackPanel>
                         <Button Grid.Column="2" Style="{StaticResource SheetAddButton}" ToolTip="Add spell"

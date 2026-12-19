@@ -154,7 +154,7 @@ public sealed partial class Character
         var gained = Math.Min(slotLevel, pool.Maximum - pool.Current);
         pool.Current += gained;
         var lost = slotLevel - gained;
-        return $"Converted a level {slotLevel} {kind} into {slotLevel} sorcery points ({pool.Current}/{pool.Maximum})" +
+        return $"Converted a level {slotLevel} {kind} into {slotLevel} sorcery point{(slotLevel == 1 ? "" : "s")} ({pool.Current}/{pool.Maximum})" +
                (lost > 0 ? $" ({lost} point{(lost == 1 ? "" : "s")} lost to the cap)." : ".");
     }
 

@@ -127,11 +127,45 @@
                         <span class="count"><strong>@r.Current</strong> / @r.Maximum</span>
                         <button type="button" aria-label="Use @r.Name" @onclick="() => P.UseResource.Execute(r)">Use</button>
                         <button type="button" aria-label="Restore one @r.Name" @onclick="() => P.RestoreResource.Execute(r)">+</button>
+                        @if (r.Maximum > 1)
+                        {
+                            var spend = new ResourceSpend(r, SpendAmount(r));
+                            <span class="spend">
+                                <input type="number" class="num" min="1" max="@r.Maximum" aria-label="How many @r.Name to spend"
+                                       value="@spend.Amount" @onchange="e => _spend[r] = int.TryParse(e.Value as string, out var n) ? n : 1" />
+                                <button type="button" aria-label="Spend @spend.Amount @r.Name" disabled="@Off(P.SpendResource, spend)"
+                                        @onclick="() => P.SpendResource.Execute(spend)">Spend</button>
+                            </span>
+                        }
                         @if (tip is not null)
                         {
                             <span id="@tipId" class="visually-hidden">@tip</span>
                         }
                     </li>
+                    @if (r == P.SorceryPool)
+                    {
+                        <li class="row font-of-magic">
+                            <span class="row-name"><small>Font of Magic</small></span>
+                            @if (P.SlotsToConvert.Count > 0)
+                            {
+                                var toConvert = P.SlotsToConvert[Math.Min(_convertIndex, P.SlotsToConvert.Count - 1)];
+                                <select aria-label="Slot to turn into sorcery points" @onchange="e => _convertIndex = int.Parse((string)e.Value!)">
+                                    @for (var i = 0; i < P.SlotsToConvert.Count; i++)
+                                    {
+                                        <option value="@i" selected="@(P.SlotsToConvert[i] == toConvert)">@P.SlotsToConvert[i].Label</option>
+                                    }
+                                </select>
+                                <button type="button" @onclick="() => P.ConvertSlotToPoints.Execute(toConvert)">Slot → points</button>
+                            }
+                            <select aria-label="Slot level to create from sorcery points" @onchange="e => _createIndex = int.Parse((string)e.Value!)">
+                                @for (var i = 0; i < P.SlotsToCreate.Count; i++)
+                                {
+                                    <option value="@i" selected="@(i == _createIndex)">@P.SlotsToCreate[i].Label</option>
+                                }
+                            </select>
+                            <button type="button" @onclick="() => P.CreateSpellSlot.Execute(P.SlotsToCreate[_createIndex])">Points → slot</button>
+                        </li>
+                    }
                 }
             </ul>
         </section>
@@ -141,15 +175,19 @@
             <section class="card">
                 <h3>Spell slots</h3>
                 <p class="muted">Save DC <strong>@Vm.SpellSaveDc</strong> · Attack <strong>@Vm.SpellAttackBonus</strong></p>
-                @foreach (var level in Vm.SpellLevels.Where(l => l.Slot?.Maximum > 0))
+                @foreach (var level in Vm.SpellLevels.Where(l => l.HasSlots))
                 {
                     <div class="slots">
                         <span class="slot-label">Level @level.Level</span>
                         @foreach (var pip in level.Pips)
                         {
-                            <button type="button" class="pip @(pip.IsExpended ? "expended" : "")" title="Click to expend or restore a slot"
-                                    aria-label="Level @pip.Level spell slot, @(pip.IsExpended ? "expended" : "available")"
-                                    @onclick="() => P.ToggleSlot.Execute(pip)"></button>
+                            <button type="button" class="pip @(pip.IsExpended ? "expended" : "") @(pip.IsCreated ? "created" : "")"
+                                    title="@(pip.IsCreated ? "Created slot (fades on a long rest). " : "")Click to expend or restore a slot"
+                                    aria-label="@pip.Description" @onclick="() => P.ToggleSlot.Execute(pip)"></button>
+                        }
+                        @if (level.Slot!.Created > 0)
+                        {
+                            <small class="muted">+@level.Slot.Created created</small>
                         }
                     </div>
                 }
@@ -297,6 +335,12 @@
         </ul>;
 
     private static bool Off(ICommand command, object? parameter = null) => !command.CanExecute(parameter);
+
+    private readonly Dictionary<Resource, int> _spend = [];
+    private int _convertIndex;
+    private int _createIndex;
+
+    private int SpendAmount(Resource r) => _spend.TryGetValue(r, out var n) ? n : 2;
 
     private static string Pressed(bool on) => on ? "true" : "false";
 

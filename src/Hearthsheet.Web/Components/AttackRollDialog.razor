@@ -5,9 +5,9 @@
 @using Hearthsheet.Presentation
 @implements IDisposable
 
-<form @onsubmit="() => Done.InvokeAsync(true)">
+<form @onsubmit="() => Vm.CanAffordMetamagic ? Done.InvokeAsync(true) : Task.CompletedTask">
     <h2 id="dialog-title">@Vm.Name <span class="muted">@Vm.BonusText</span></h2>
-    <p class="hint">Roll your physical dice and type them in, or let the app roll whatever is still empty.</p>
+    <p class="hint">@(Vm.HasRolls ? "Roll your physical dice and type them in, or let the app roll whatever is still empty." : "Pick the slot level and any Metamagic, then Done casts it.")</p>
 
     @if (Vm.HasCastLevels)
     {
@@ -23,6 +23,19 @@
     @if (Vm.SaveText.Length > 0)
     {
         <p><strong>@Vm.SaveText</strong></p>
+    }
+    @if (Vm.HasMetamagic)
+    {
+        <fieldset class="plain">
+            <legend>Metamagic</legend>
+            <div class="chips">
+                @foreach (var m in Vm.Metamagic)
+                {
+                    <label class="inline"><input type="checkbox" checked="@m.IsSelected" @onchange="e => m.IsSelected = (bool)(e.Value ?? false)" /> @m.Label</label>
+                }
+            </div>
+            <p role="status" class="@(Vm.CanAffordMetamagic ? "muted" : "error")">@Vm.MetamagicText</p>
+        </fieldset>
     }
     @if (Vm.HasAttackRoll)
     {
@@ -53,6 +66,8 @@
         }
     </div>
     <p role="status"><strong>@Vm.ToHitText</strong></p>
+    @if (Vm.HasRolls)
+    {
     <label class="inline"><input type="checkbox" checked="@Vm.IsCritical" @onchange="e => Vm.IsCritical = (bool)(e.Value ?? false)" />
         Critical hit (doubles the damage dice)</label>
     }
@@ -96,11 +111,15 @@
             Heal me by the total</label>
     }
     <p role="status" class="attack-totals"><strong>@Vm.TotalsText</strong></p>
+    }
 
     <div class="dialog-buttons">
-        <button type="button" class="roll-for-me" @onclick="() => Vm.RollForMe.Execute(null)"><span aria-hidden="true">🎲 </span>Roll for me</button>
+        @if (Vm.HasRolls)
+        {
+            <button type="button" class="roll-for-me" @onclick="() => Vm.RollForMe.Execute(null)"><span aria-hidden="true">🎲 </span>Roll for me</button>
+        }
         <button type="button" @onclick="() => Done.InvokeAsync(false)">Cancel</button>
-        <button type="submit" class="accent">Done</button>
+        <button type="submit" class="accent" disabled="@(!Vm.CanAffordMetamagic)">Done</button>
     </div>
 </form>
 
