@@ -396,6 +396,17 @@ public class RulesTests
     }
 
     [Fact]
+    public void SpellDc_PerClass_IgnoresSpacesInTheClassName()
+    {
+        var c = new Character();
+        c.Abilities.Intelligence = 18;
+        c.Abilities.Wisdom = 14;
+        c.Identity.Classes[0] = new ClassLevel { Name = "Cleric", Level = 3, SpellcastingAbility = Ability.Wisdom };
+        c.Identity.Classes.Add(new ClassLevel { Name = " Wizard ", Level = 5, SpellcastingAbility = Ability.Intelligence });
+        Assert.Equal(15, CharacterRules.SpellSaveDc(c, new Spell { Class = "Wizard" }));
+    }
+
+    [Fact]
     public void Catalog_BloodHunterFacts()
     {
         var bh = SrdCatalog.FindClass("blood hunter")!;
