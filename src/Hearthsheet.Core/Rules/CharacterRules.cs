@@ -151,7 +151,7 @@ public static class CharacterRules
 
     /// <summary>The class the spell is cast as: the entry named by <c>spell.Class</c>, else the primary caster.</summary>
     public static ClassLevel? CasterFor(Character c, Spell spell) =>
-        c.Identity.Classes.FirstOrDefault(e => e.SpellcastingAbility is not null && string.Equals(e.Name, spell.Class.Trim(), StringComparison.OrdinalIgnoreCase))
+        c.Identity.Classes.FirstOrDefault(e => e.SpellcastingAbility is not null && string.Equals(e.Name.Trim(), spell.Class.Trim(), StringComparison.OrdinalIgnoreCase))
         ?? PrimaryCaster(c);
 
     public static int? SpellSaveDc(Character c) => PrimaryCaster(c) is { } e ? SpellSaveDc(c, e) : null;
