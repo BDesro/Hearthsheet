@@ -146,7 +146,7 @@ public class SorceryPointsTests
         var c = Sorcerer(3);
         var node = CharacterJson.ToJsonObject(c);
         Strip(node);
-        var loaded = CharacterJson.Deserialize(node, CharacterJson.CurrentSchemaVersion);
+        var loaded = CharacterJson.Deserialize(node, 4); // a file saved before version 5
         Assert.Equal("", Assert.Single(loaded.Resources).Source);
         Assert.All(loaded.Spellcasting.Slots, s => Assert.Equal(s.Maximum - s.Expended, s.Available));
     }

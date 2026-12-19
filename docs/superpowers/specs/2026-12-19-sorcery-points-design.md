@@ -41,8 +41,9 @@ The table plays **2014 rules** (multiclass slots and concentration follow 2014; 
 ## Constraints
 
 - Gameplay lives on the `Character` aggregate (`Character.Play.cs`); view models call domain methods.
-- Persistence is reflection-serialized JSON; additive fields with defaults need no schema bump. Older files load with the
-  new fields at their defaults.
+- Persistence is reflection-serialized JSON; the new fields need no migration, and older files load with them at their
+  defaults. The schema goes to version 5 anyway so older apps refuse these characters instead of dropping the new fields
+  on save (decided at review).
 - Every WPF input has `AutomationProperties.Name`; state is never shown by colour alone. Both WPF and web UIs share the
   Presentation view models; both get every UI change here.
 - Dependencies: none new.

@@ -77,7 +77,7 @@ public class SerializationTests
     }
 
     [Fact]
-    public void Current_schema_is_4() => Assert.Equal(4, CharacterJson.CurrentSchemaVersion);
+    public void Current_schema_is_5() => Assert.Equal(5, CharacterJson.CurrentSchemaVersion);
 
     [Fact]
     public void SchemaOneCharacter_KeepsItsEntriesAsTheyWere()
