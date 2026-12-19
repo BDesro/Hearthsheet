@@ -20,9 +20,10 @@ public static partial class CharacterJson
     /// items, feature modifiers), so version 1 reads as is. Version 3 moved class, subclass, level, hit die, hit dice left
     /// and spellcasting ability into <c>identity.classes[]</c> (multiclassing); older documents are migrated into one entry.
     /// Version 4 adds <c>Resource.roll</c>/<c>result</c>; it needs no migration (missing fields take their defaults).
-    /// The bump stops older apps from loading and dropping them.
+    /// Version 5 adds <c>Resource.source</c>, <c>SpellSlotLevel.created</c> and <c>Spellcasting.metamagic</c> (Sorcery
+    /// Points); also no migration. Each bump stops older apps from loading and dropping the new fields.
     /// </summary>
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     public static readonly JsonSerializerOptions Options = new()
     {

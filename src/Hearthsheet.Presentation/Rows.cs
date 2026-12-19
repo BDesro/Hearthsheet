@@ -95,10 +95,13 @@ public sealed class WeaponRow(Character c, Weapon weapon) : RowBase
     public string AdditionalDamage => CharacterRules.AdditionalDamage(c, weapon);
 }
 
-public sealed class SlotPip(int level, bool expended)
+public sealed class SlotPip(int level, bool expended, bool created = false)
 {
     public int Level => level;
     public bool IsExpended => expended;
+    /// <summary>A Font of Magic slot, beyond the maximum; it fades on a long rest.</summary>
+    public bool IsCreated => created;
+    public string Description => $"Level {level} {(created ? "created " : "")}spell slot, {(expended ? "expended" : "available")}";
 }
 
 public sealed class SpellLevelRow : RowBase
@@ -115,9 +118,20 @@ public sealed class SpellLevelRow : RowBase
     public SpellSlotLevel? Slot { get; }
     public ObservableCollection<Spell> Spells { get; } = [];
 
-    public IReadOnlyList<SlotPip> Pips => Slot is null
-        ? []
-        : [.. Enumerable.Range(0, Slot.Maximum).Select(i => new SlotPip(Level, i >=Slot.Maximum - Slot.Expended))];
+    /// <summary>Regular slots, then created ones; the spent ones are the last.</summary>
+    public IReadOnlyList<SlotPip> Pips
+    {
+        get
+        {
+            if (Slot is null) return [];
+            var total = Slot.Maximum + Slot.Created;
+            var spent = Math.Min(Slot.Expended, total);
+            return [.. Enumerable.Range(0, total).Select(i => new SlotPip(Level, i >= total - spent, i >= Slot.Maximum))];
+        }
+    }
+
+    /// <summary>Has any slot to show, created ones included.</summary>
+    public bool HasSlots => Slot is { } s && s.Maximum + s.Created > 0;
 }
 
 public sealed class ConditionToggle(Character c, Condition condition) : RowBase

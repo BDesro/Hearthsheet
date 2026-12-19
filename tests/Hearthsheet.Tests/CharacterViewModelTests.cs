@@ -209,6 +209,129 @@ public class CharacterViewModelTests
         Assert.Single(_vm.Character.Spellcasting.Spells, s => s.Name == "New spell" && s.Level == 1);
     }
 
+    [Fact]
+    public void PlaySpendResource_RecordsOneLine()
+    {
+        var r = new Resource { Name = "Ki", Maximum = 5, Current = 5 };
+        _vm.Character.Resources.Add(r);
+        _vm.Play.SpendResource.Execute(new ResourceSpend(r, 2));
+        Assert.EndsWith("Used 2 Ki (3/5 left).", Assert.Single(_vm.Play.ActivityLog));
+    }
+
+    private CharacterViewModel SorcererVm(params string[] metamagic)
+    {
+        var c = CharacterFactory.Create(new NewCharacterOptions("Ada", "Sorcerer", 7, "", ""));
+        foreach (var m in metamagic) c.Spellcasting.Metamagic.Add(m);
+        return new CharacterViewModel(new CharacterSession(c), RestService.CreateDefault(), _dialogs, NullLogger.Instance, _posted.Enqueue);
+    }
+
+    [Fact]
+    public void CastWithMetamagic_FromPlay_LogsTheNames()
+    {
+        var vm = SorcererVm("Twinned");
+        var haste = new Spell { Name = "Haste", Level = 3, Prepared = true };
+        vm.Character.Spellcasting.Spells.Add(haste);
+        _dialogs.AttackRollAnswer = true;
+        _dialogs.OnAttackRoll = r => r.Metamagic.Single().IsSelected = true;
+        vm.Play.CastSpell.Execute(haste);
+        Assert.StartsWith("Cast Haste (Twinned, 3 sorcery points) using a level 3 slot.", Assert.Single(vm.Play.ActivityLog)[7..]);
+        Assert.Equal(4, SorceryPoints.Pool(vm.Character)!.Current);
+    }
+
+    [Fact]
+    public void EldritchBlast_FromPlay_RollsEachBeam()
+    {
+        var vm = SorcererVm(); // level 7: two beams
+        var blast = new Spell { Name = "Eldritch Blast", Damage = "1d10 force", SpellAttack = true, Prepared = true };
+        var names = new List<string>();
+        _dialogs.AttackRollAnswer = true;
+        _dialogs.OnAttackRoll = r => { names.Add(r.Name); Assert.Equal("1d10 force", Assert.Single(r.Boxes).Label); };
+        vm.Play.CastSpell.Execute(blast);
+        Assert.Equal(["Eldritch Blast: beam 1 of 2", "Eldritch Blast: beam 2 of 2"], names);
+        Assert.Equal(3, vm.Play.ActivityLog.Count); // the cast and one line per beam
+    }
+
+    [Fact]
+    public void RolllessSpell_CastsDirectly_WithoutMetamagic()
+    {
+        var vm = SorcererVm();
+        var haste = new Spell { Name = "Haste", Level = 3, Prepared = true };
+        var opened = false;
+        _dialogs.OnAttackRoll = _ => opened = true;
+        vm.Play.CastSpell.Execute(haste);
+        Assert.False(opened);
+        Assert.Contains("Cast Haste using a level 3 slot.", vm.Play.ActivityLog[0]);
+    }
+
+    [Fact]
+    public void PlayFontOfMagic_CommandsLog()
+    {
+        var vm = SorcererVm();
+        Assert.Same(SorceryPoints.Pool(vm.Character), vm.Play.SorceryPool);
+        vm.Play.CreateSpellSlot.Execute(1);
+        Assert.EndsWith("Created a level 1 slot for 2 sorcery points (5/7 left).", vm.Play.ActivityLog[0]);
+        var choice = vm.Play.SlotsToConvert.First(s => s.Level == 2 && !s.Pact);
+        Assert.Equal("Level 2", choice.Label);
+        vm.Play.ConvertSlotToPoints.Execute(choice);
+        Assert.EndsWith("Converted a level 2 slot into 2 sorcery points (7/7).", vm.Play.ActivityLog[0]);
+        Assert.Equal(["Level 1 (2 points)", "Level 2 (3 points)", "Level 3 (5 points)", "Level 4 (6 points)", "Level 5 (7 points)"],
+            vm.Play.SlotsToCreate.Select(s => s.Label));
+    }
+
+    private void Pump()
+    {
+        while (_posted.TryDequeue(out var a)) a();
+    }
+
+    [Fact]
+    public void ConvertChoice_SurvivesRefresh_AndFallsBackWhenItsSlotIsGone()
+    {
+        var vm = SorcererVm();
+        SorceryPoints.Pool(vm.Character)!.Current = 0;
+        Pump();
+        Assert.Equal("Level 1", vm.Play.ConvertChoice!.Label);
+        var list = vm.Play.SlotsToConvert;
+        vm.Play.ConvertChoice = list.Single(s => s.Level == 4);
+        vm.Play.ConvertChoice = null; // WPF clears SelectedItem when ItemsSource is replaced
+        vm.Character.Combat.CurrentHp -= 1;
+        Pump();
+        Assert.Same(list, vm.Play.SlotsToConvert);
+        Assert.Equal(4, vm.Play.ConvertChoice!.Level);
+        vm.Play.ConvertSlotToPoints.Execute(null); // no parameter: the current choice
+        Assert.EndsWith("Converted a level 4 slot into 4 sorcery points (4/7).", vm.Play.ActivityLog[0]);
+        Pump();
+        Assert.Equal("Level 1", vm.Play.ConvertChoice!.Label);
+    }
+
+    [Fact]
+    public void Pips_ShowCreatedSlots()
+    {
+        var vm = SorcererVm();
+        vm.Character.CreateSpellSlot(1);
+        vm.Character.Spellcasting.SlotLevel(1).Expended = 1;
+        var row = vm.SpellLevels[1];
+        Assert.Equal(5, row.Pips.Count);
+        Assert.Equal([false, false, false, false, true], row.Pips.Select(p => p.IsCreated));
+        Assert.Equal(1, row.Pips.Count(p => p.IsExpended));
+        Assert.True(row.HasSlots);
+        Assert.False(vm.SpellLevels[9].HasSlots);
+    }
+
+    [Fact]
+    public void MetamagicToggles_EditTheKnownList()
+    {
+        var vm = SorcererVm();
+        Assert.True(vm.HasSorceryPool);
+        Assert.Equal(10, vm.MetamagicOptions.Count);
+        var twinned = vm.MetamagicOptions.Single(o => o.Name == "Twinned");
+        Assert.Equal("Twinned (spell level)", twinned.Label);
+        twinned.IsKnown = true;
+        Assert.Equal(["Twinned"], vm.Character.Spellcasting.Metamagic);
+        twinned.IsKnown = false;
+        Assert.Empty(vm.Character.Spellcasting.Metamagic);
+        Assert.False(_vm.HasSorceryPool);
+    }
+
     private sealed class FakeDialogs : IDialogs
     {
         public bool ConfirmAnswer { get; set; }

@@ -134,7 +134,7 @@ To change rest rules (another edition, a variant or a homebrew rule), replace or
 ## 7. Versioning and schema changes
 
 - App version: `<Version>` in `Directory.Build.props`, shown in the status bar and used by the updater.
-- Character schema version: `CharacterJson.CurrentSchemaVersion` (currently **3**; 2 only added fields, so 1 reads unchanged).
+- Character schema version: `CharacterJson.CurrentSchemaVersion` (currently **5**; versions 2, 4 and 5 only added fields, so older documents read unchanged apart from the version 3 class migration).
 - Schema 3 (multiclassing) moved class, subclass, level, hit die, hit dice left and the spellcasting ability into `identity.classes[]`. `CharacterJson.Deserialize` migrates older documents into one entry (caster type from the SRD class, else Full when an ability was set, else None). `Normalize` keeps at least one entry, clamps hit dice left to the entry's level and trims total level to 20.
 
 The only migration so far is 2 → 3 (above). To change the model incompatibly, bump the schema version and, in `CharacterJson.Deserialize`, rewrite the raw `JsonObject` from shape *n* to *n+1* before typed deserialization, so old shapes never need C# types. Files or rows from a *newer* schema are refused with an "update the application" message rather than being half-read.

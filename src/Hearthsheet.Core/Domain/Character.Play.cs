@@ -1,3 +1,4 @@
+using Hearthsheet.Core.Content;
 using Hearthsheet.Core.Rules;
 
 namespace Hearthsheet.Core.Domain;
@@ -139,6 +140,45 @@ public sealed partial class Character
         return Combat.CurrentHp - before;
     }
 
+    /// <summary>Font of Magic: expend one slot (a pact slot when <paramref name="pact"/>) for that many sorcery points, capped at the maximum.</summary>
+    public string ConvertSlotToPoints(int slotLevel, bool pact = false)
+    {
+        if (SorceryPoints.Pool(this) is not { } pool) return "No sorcery points pool.";
+        if (pool.Current >= pool.Maximum) return $"{pool.Name} is already full.";
+        var kind = pact ? "pact slot" : "slot";
+        if (pact)
+        {
+            if (Spellcasting.PactSlots.Level != slotLevel || !ExpendPactSlot()) return $"No level {slotLevel} pact slot available.";
+        }
+        else if (slotLevel is < 1 or > 9 || !ExpendSpellSlot(slotLevel)) return $"No level {slotLevel} slot available.";
+        var gained = Math.Min(slotLevel, pool.Maximum - pool.Current);
+        pool.Current += gained;
+        var lost = slotLevel - gained;
+        return $"Converted a level {slotLevel} {kind} into {slotLevel} sorcery point{(slotLevel == 1 ? "" : "s")} ({pool.Current}/{pool.Maximum})" +
+               (lost > 0 ? $" ({lost} point{(lost == 1 ? "" : "s")} lost to the cap)." : ".");
+    }
+
+    /// <summary>Font of Magic: spend sorcery points for a created slot of level 1–5, which fades on a long rest.</summary>
+    public string CreateSpellSlot(int slotLevel)
+    {
+        if (SorceryPoints.Pool(this) is not { } pool) return "No sorcery points pool.";
+        if (slotLevel is < 1 or > 5) return "Font of Magic creates slots of level 1 to 5.";
+        var cost = SorceryPoints.SlotCost(slotLevel);
+        if (pool.Current < cost) return $"A level {slotLevel} slot costs {cost} sorcery points; {pool.Current} left.";
+        pool.Current -= cost;
+        Spellcasting.SlotLevel(slotLevel).Created++;
+        return $"Created a level {slotLevel} slot for {cost} sorcery points ({pool.Current}/{pool.Maximum} left).";
+    }
+
+    /// <summary>Spends several uses in one action ("Used 3 Sorcery Points (4/7 left)."); refused, spending nothing, if too few are left.</summary>
+    public string SpendResource(Resource resource, int amount)
+    {
+        if (amount <= 0) return "Nothing spent.";
+        return UseResource(resource, amount)
+            ? $"Used {amount} {resource.Name} ({resource.Current}/{resource.Maximum} left)."
+            : $"{resource.Name} has only {resource.Current} left.";
+    }
+
     public bool UseResource(Resource resource, int amount = 1)
     {
         if (amount <= 0 || resource.Current < amount) return false;
@@ -200,12 +240,30 @@ public sealed partial class Character
     /// above the requested level. Concentration spells replace any current concentration. A spell with
     /// modifiers puts them on the caster as an effect, which ends with the concentration or on a long rest.
     /// </summary>
-    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false)
+    public string CastSpell(Spell spell, int? slotLevel = null, bool asRitual = false, IReadOnlyList<string>? metamagic = null)
     {
+        // Metamagic is checked before anything is spent; the points go only once the slot is.
+        var options = asRitual ? [] : metamagic ?? [];
+        Resource? pool = null;
+        var cost = 0;
+        var name = spell.Name;
+        if (options.Count > 0)
+        {
+            pool = SorceryPoints.Pool(this);
+            if (pool is null) return "No sorcery points pool.";
+            if (options.FirstOrDefault(o => MetamagicCatalog.Find(o) is null) is { } unknown) return $"Unknown Metamagic option: {unknown.Trim()}.";
+            if (!MetamagicCatalog.IsValidCombination(options)) return "Only one Metamagic option per spell (Empowered can be added to another).";
+            var chosen = options.Select(o => MetamagicCatalog.Find(o)!).ToList();
+            cost = chosen.Sum(o => MetamagicCatalog.CostFor(o, spell));
+            var names = string.Join(", ", chosen.Select(o => o.Name));
+            if (pool.Current < cost) return $"{names} needs {cost} sorcery points; {pool.Current} left.";
+            name = $"{spell.Name} ({names}, {cost} sorcery point{(cost == 1 ? "" : "s")})";
+        }
+
         string result;
         if (spell.Level == 0 || (asRitual && spell.Ritual))
         {
-            result = asRitual ? $"Cast {spell.Name} as a ritual." : $"Cast {spell.Name}.";
+            result = asRitual ? $"Cast {name} as a ritual." : $"Cast {name}.";
         }
         else
         {
@@ -217,14 +275,19 @@ public sealed partial class Character
             if (usePact)
             {
                 pact.Expended++;
-                result = $"Cast {spell.Name} using a level {pact.Level} pact slot.";
+                result = $"Cast {name} using a level {pact.Level} pact slot.";
             }
             else if (slot is null) return $"No spell slot of level {minimum} or higher available for {spell.Name}.";
             else
             {
                 slot.Expended++;
-                result = $"Cast {spell.Name} using a level {slot.Level} slot.";
+                result = $"Cast {name} using a level {slot.Level} slot.";
             }
+        }
+        if (pool is not null)
+        {
+            pool.Current -= cost;
+            result += $" {pool.Name} {pool.Current}/{pool.Maximum} left.";
         }
         if (spell.Concentration)
         {

@@ -433,4 +433,25 @@ public class GameplayTests
         Assert.Equal(0, healed);
         Assert.DoesNotContain("-", message);
     }
+
+    [Fact]
+    public void SpendResource_SpendsAndLogsOnce()
+    {
+        var c = new Character();
+        var r = new Resource { Name = "Sorcery Points", Maximum = 7, Current = 7 };
+        c.Resources.Add(r);
+        Assert.Equal("Used 3 Sorcery Points (4/7 left).", c.SpendResource(r, 3));
+        Assert.Equal(4, r.Current);
+    }
+
+    [Fact]
+    public void SpendResource_RefusesMoreThanLeft_SpendingNothing()
+    {
+        var c = new Character();
+        var r = new Resource { Name = "Sorcery Points", Maximum = 7, Current = 2 };
+        c.Resources.Add(r);
+        Assert.Equal("Sorcery Points has only 2 left.", c.SpendResource(r, 3));
+        Assert.Equal("Nothing spent.", c.SpendResource(r, 0));
+        Assert.Equal(2, r.Current);
+    }
 }

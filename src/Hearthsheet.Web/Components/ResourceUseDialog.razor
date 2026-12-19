@@ -18,7 +18,7 @@
                 <input id="@id" class="amount" inputmode="numeric" autofocus="@(i == 0)" aria-label="@box.Label roll"
                        aria-describedby="@(box.Error is null ? null : id + "-error")"
                        @bind="box.Input" @bind:event="oninput" />
-                <label for="@id">@box.Label <span class="muted">(@box.Min–@box.Max)</span></label>
+                <label for="@id">@box.Label <span class="muted">@box.RangeText</span></label>
             </div>
             @if (box.Error is { } err)
             {

@@ -1,6 +1,7 @@
 <Window x:Class="Hearthsheet.App.Views.AttackRollDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Hearthsheet.Presentation;assembly=Hearthsheet.Presentation"
         Title="Roll" Style="{StaticResource AppWindow}" SizeToContent="WidthAndHeight"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FocusManager.FocusedElement="{Binding ElementName=FirstD20Box}">
@@ -15,6 +16,20 @@
         </StackPanel>
         <TextBlock Margin="0,0,0,10" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Text="{Binding SaveText}"
                    Visibility="{Binding SaveText, Converter={StaticResource VisibleWhen}}" />
+        <CheckBox Content="{Binding AlternateLabel}" IsChecked="{Binding UseAlternate}" Margin="0,0,0,10"
+                  Visibility="{Binding HasAlternate, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="{Binding AlternateLabel}" />
+        <StackPanel Margin="0,0,0,10" Visibility="{Binding HasMetamagic, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Style="{StaticResource CardTitle}" Text="METAMAGIC" />
+            <ItemsControl ItemsSource="{Binding Metamagic}" IsTabStop="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:MetamagicChoice}">
+                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0,0,0,4"
+                                  AutomationProperties.Name="{Binding Label, StringFormat=Metamagic: {0}}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding MetamagicText}" TextWrapping="Wrap" Foreground="{DynamicResource InkMuted}" />
+        </StackPanel>
         <StackPanel Visibility="{Binding HasAttackRoll, Converter={StaticResource VisibleWhen}}">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
             <RadioButton x:Name="NormalMode" Content="Normal" IsChecked="True" Margin="0,0,16,0" Click="OnModeClick" Tag="Normal" AutomationProperties.Name="Normal roll" />
@@ -36,6 +51,7 @@
                   IsChecked="{Binding IsCritical}" AutomationProperties.Name="Critical hit" />
         </StackPanel>
 
+        <StackPanel Visibility="{Binding HasRolls, Converter={StaticResource VisibleWhen}}">
         <ItemsControl ItemsSource="{Binding Boxes}" IsTabStop="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -46,7 +62,7 @@
                                      AutomationProperties.Name="{Binding Label, StringFormat=Roll for {0}}" />
                             <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Ink}" Text="{Binding Label}" />
                             <TextBlock VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource InkMuted}">
-                                <Run Text="(" /><Run Text="{Binding Min, Mode=OneWay}" /><Run Text="–" /><Run Text="{Binding Max, Mode=OneWay}" /><Run Text=")" />
+                                <Run Text="{Binding RangeText, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>
                         <TextBlock Margin="64,2,0,0" Foreground="{DynamicResource Danger}" Text="{Binding Error}" />
@@ -71,12 +87,14 @@
         <CheckBox Content="Heal me by the total" Margin="0,6,0,0" IsChecked="{Binding ApplyToSelf}"
                   Visibility="{Binding IsHealing, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Apply the healing to me" />
         <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,14" Foreground="{DynamicResource Ink}" Text="{Binding TotalsText}" />
+        </StackPanel>
 
         <DockPanel>
-            <Button DockPanel.Dock="Left" Content="🎲 Roll for me" AutomationProperties.Name="Roll for me" Command="{Binding RollForMe}" />
+            <Button DockPanel.Dock="Left" Content="🎲 Roll for me" AutomationProperties.Name="Roll for me" Command="{Binding RollForMe}"
+                    Visibility="{Binding HasRolls, Converter={StaticResource VisibleWhen}}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
-                <Button Content="Done" IsDefault="True" Style="{StaticResource AccentButton}" Click="OnDone" />
+                <Button Content="Done" IsDefault="True" Style="{StaticResource AccentButton}" Click="OnDone" IsEnabled="{Binding CanAffordMetamagic}" />
             </StackPanel>
         </DockPanel>
     </StackPanel>

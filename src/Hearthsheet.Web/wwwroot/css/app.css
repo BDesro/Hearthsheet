@@ -231,6 +231,11 @@ fieldset.plain legend { font-weight: 600; padding: 0; }
 /* A slot pip: filled while available, hollow once expended (shape, not just colour). */
 .pip { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent); }
 .pip.expended { background: transparent; border-color: var(--ink-muted); } /* the ring keeps 3:1 so an expended slot stays visible */
+.pip.created { border-style: dashed; } /* the "+N created" text carries the meaning; the dash just ties it to the pips */
+.spend { display: inline-flex; gap: 4px; align-items: center; }
+.spend .num { width: 3.5rem; }
+.font-of-magic { flex-wrap: wrap; gap: 6px; }
+.font-of-magic .row-name { flex-basis: 100%; } /* label on its own line, the pickers wrap beneath */
 .pip:hover:not(:disabled) { border-width: 3px; background: var(--accent); border-color: var(--accent); }
 .pip.expended:hover:not(:disabled) { background: transparent; border-color: var(--ink-muted); }
 @media (pointer: coarse) { .pip { width: 24px; height: 24px; } } /* WCAG 2.5.8 target size on touch screens */

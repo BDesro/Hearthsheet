@@ -396,6 +396,19 @@
                         <label>Used <input type="number" class="num" min="0" max="20" aria-label="Pact slots used" @bind="C.Spellcasting.PactSlots.Expended" /></label>
                     </fieldset>
                 </div>
+                @if (Vm.HasSorceryPool)
+                {
+                    <fieldset class="card">
+                        <legend>Metamagic</legend>
+                        <p class="hint">The options your sorcerer knows; casting offers them. Usually 2 at Sorcerer 3, 3 at 10, 4 at 17.</p>
+                        <div class="chips">
+                            @foreach (var m in Vm.MetamagicOptions)
+                            {
+                                <label class="inline"><input type="checkbox" checked="@m.IsKnown" @onchange="e => m.IsKnown = (bool)(e.Value ?? false)" /> @m.Label</label>
+                            }
+                        </div>
+                    </fieldset>
+                }
                 <div class="card-head">
                     <h4>Spells</h4>
                     <div>

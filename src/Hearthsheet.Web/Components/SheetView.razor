@@ -403,6 +403,10 @@
                     <input class="sn" type="number" aria-label="Level @row.Level slots total" @bind="slot.Maximum" />
                     <span class="faint small">used</span>
                     <input class="sn" type="number" aria-label="Level @row.Level slots expended" @bind="slot.Expended" />
+                    @if (slot.Created > 0)
+                    {
+                        <span class="faint small" title="Font of Magic slots; they fade on a long rest">+@slot.Created created</span>
+                    }
                 }
                 @Add(row.Level == 0 ? "Add cantrip" : $"Add level {row.Level} spell",() => Vm.AddSpell.Execute(row.Level))
             </div>
