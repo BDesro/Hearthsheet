@@ -33,6 +33,7 @@ public sealed class RestService(IReadOnlyList<IRestStep> steps)
         new LongRestHitDice(),
         new SpellSlotRecovery(),
         new ResourceRecovery(),
+        new SorcerousRestoration(),
         new ExhaustionRecovery(),
     ]);
 
@@ -111,13 +112,16 @@ public sealed class SpellSlotRecovery : IRestStep
     {
         var restored = c.Spellcasting.PactSlots.Expended;
         c.Spellcasting.PactSlots.Expended = 0;
+        var faded = 0;
         if (kind == RestKind.Long)
             foreach (var slot in c.Spellcasting.Slots)
             {
-                restored += slot.Expended;
-                slot.Expended = 0;
+                restored += Math.Min(slot.Expended, slot.Maximum);
+                faded += slot.Created;
+                (slot.Created, slot.Expended) = (0, 0);
             }
         if (restored > 0) report.Changes.Add($"Restored {restored} spell slot(s).");
+        if (faded > 0) report.Changes.Add($"Created slots faded: {faded}.");
     }
 }
 
@@ -139,6 +143,18 @@ public sealed class ResourceRecovery : IRestStep
             r.Current = r.RecoveryAmount is { } amount ? Math.Min(r.Maximum, r.Current + amount) : r.Maximum;
             report.Changes.Add($"{r.Name}: {before} → {r.Current}/{r.Maximum}.");
         }
+    }
+}
+
+/// <summary>Sorcerer 20: a short rest regains 4 sorcery points (a long rest already refills the pool).</summary>
+public sealed class SorcerousRestoration : IRestStep
+{
+    public void Apply(Character c, RestKind kind, RestReport report)
+    {
+        if (kind != RestKind.Short || SorceryPoints.SorcererLevel(c) < 20 || SorceryPoints.Pool(c) is not { } pool || pool.Current >= pool.Maximum) return;
+        var before = pool.Current;
+        pool.Current = Math.Min(pool.Maximum, pool.Current + 4);
+        report.Changes.Add($"Sorcerous Restoration: {pool.Name} {before} → {pool.Current}/{pool.Maximum}.");
     }
 }
 

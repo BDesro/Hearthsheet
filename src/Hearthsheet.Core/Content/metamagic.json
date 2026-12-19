@@ -1,0 +1,12 @@
+[
+{"name": "Careful", "cost": 1},
+{"name": "Distant", "cost": 1},
+{"name": "Empowered", "cost": 1},
+{"name": "Extended", "cost": 1},
+{"name": "Heightened", "cost": 3},
+{"name": "Quickened", "cost": 2},
+{"name": "Seeking", "cost": 2},
+{"name": "Subtle", "cost": 1},
+{"name": "Transmuted", "cost": 1},
+{"name": "Twinned", "cost": 0, "costsSpellLevel": true}
+]

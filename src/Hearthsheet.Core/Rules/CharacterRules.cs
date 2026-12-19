@@ -176,23 +176,57 @@ public static class CharacterRules
     /// <summary>
     /// The spell's damage when cast at <paramref name="castLevel"/>: cantrip dice multiplied by <see cref="CantripTier"/>,
     /// <see cref="Spell.UpcastDamage"/> added once per level above the spell's, then the spellcasting ability modifier
-    /// when <see cref="Spell.AddAbilityModifier"/>. Null when the damage text isn't plain dice.
+    /// when <see cref="Spell.AddAbilityModifier"/>. Null when the damage text isn't plain dice. Eldritch Blast is one
+    /// beam's damage (<see cref="Beams"/>), a blade cantrip its on-hit dice (<see cref="CantripNote"/>), and
+    /// <paramref name="alternate"/> picks Toll the Dead's d12s (<see cref="AlternateDamageLabel"/>).
     /// </summary>
-    public static IReadOnlyList<DamagePart>? SpellDamageParts(Character c, Spell spell, int castLevel)
+    public static IReadOnlyList<DamagePart>? SpellDamageParts(Character c, Spell spell, int castLevel, bool alternate = false)
     {
-        if (ScaledSpellDice(c, spell, castLevel) is not { } parts) return null;
+        if (ScaledSpellDice(c, spell, castLevel, alternate) is not { } parts) return null;
         if (!spell.AddAbilityModifier || CasterFor(c, spell)?.SpellcastingAbility is not { } a) return parts;
         var mod = AbilityModifier(c, a);
         return parts.Count == 0 ? [new DamagePart("", [], mod)] : [parts[0] with { Flat = parts[0].Flat + mod }, .. parts.Skip(1)];
     }
 
-    private static IReadOnlyList<DamagePart>? ScaledSpellDice(Character c, Spell spell, int castLevel)
+    // Cantrips whose higher levels add more than dice to the one roll (2014 wording).
+    private const string EldritchBlast = "Eldritch Blast", BoomingBlade = "Booming Blade",
+        GreenFlameBlade = "Green-Flame Blade", TollTheDead = "Toll the Dead";
+
+    private static bool IsCantrip(Spell spell, string name) =>
+        spell.Level == 0 && spell.Name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Eldritch Blast fires one beam per <see cref="CantripTier"/>, each its own attack roll; any other spell is one roll.</summary>
+    public static int Beams(Character c, Spell spell) => IsCantrip(spell, EldritchBlast) ? CantripTier(c) : 1;
+
+    /// <summary>Toll the Dead rolls d12s instead of d8s against a target missing hit points: the label for that choice, else null.</summary>
+    public static string? AlternateDamageLabel(Spell spell) => IsCantrip(spell, TollTheDead) ? "Target is missing hit points (d12s)" : null;
+
+    /// <summary>
+    /// The damage a blade cantrip deals besides its on-hit dice: Booming Blade's if the target moves, Green-Flame Blade's
+    /// to a second creature. Empty for any other spell, or when the damage text isn't plain dice.
+    /// </summary>
+    public static string CantripNote(Character c, Spell spell)
+    {
+        var booming = IsCantrip(spell, BoomingBlade);
+        if (!booming && !IsCantrip(spell, GreenFlameBlade)) return "";
+        if (DamageText.TryParse(spell.Damage) is not [{ Dice: [var die, ..] } part, ..]) return "";
+        var tier = CantripTier(c);
+        if (booming) return $"If the target moves before your next turn: {die.Count * tier}d{die.Sides} {part.Type}".TrimEnd();
+        var mod = CasterFor(c, spell)?.SpellcastingAbility is { } a ? AbilityModifier(c, a) : 0;
+        var dice = tier > 1 ? $"{die.Count * (tier - 1)}d{die.Sides}{(mod != 0 ? $" {(mod > 0 ? "+" : "−")} {Math.Abs(mod)}" : "")}" : $"{Math.Max(0, mod)}";
+        return $"A second creature within 5 feet takes {dice} {part.Type}".TrimEnd();
+    }
+
+    private static IReadOnlyList<DamagePart>? ScaledSpellDice(Character c, Spell spell, int castLevel, bool alternate)
     {
         if (DamageText.TryParse(spell.Damage) is not { } parts) return null;
         if (spell.Level == 0)
         {
             var tier = CantripTier(c);
-            return [.. parts.Select(p => p with { Dice = [.. p.Dice.Select(d => d with { Count = d.Count * tier })] })];
+            if (IsCantrip(spell, EldritchBlast)) tier = 1; // more beams, not more dice
+            else if (IsCantrip(spell, BoomingBlade) || IsCantrip(spell, GreenFlameBlade)) tier--; // on-hit dice start at 5th level
+            int? sides = IsCantrip(spell, TollTheDead) ? alternate ? 12 : 8 : null;
+            return [.. parts.Select(p => p with { Dice = [.. p.Dice.Where(_ => tier > 0).Select(d => new DiceTerm(d.Count * tier, sides ?? d.Sides))] })];
         }
         var extra = castLevel - spell.Level;
         if (extra <= 0 || DamageText.TryParse(spell.UpcastDamage) is not { Count: > 0 } upcast) return parts;

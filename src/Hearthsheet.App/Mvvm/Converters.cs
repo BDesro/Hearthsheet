@@ -27,7 +27,7 @@ public sealed class SpellSectionConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>Visible when the value is true / non-null / non-zero / non-empty; "Invert" parameter flips it.</summary>
+/// <summary>Visible when the value is true / non-null / non-zero / non-empty; "Invert" parameter flips it, "Many" needs an int above 1.</summary>
 public sealed class VisibleWhenConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -36,7 +36,7 @@ public sealed class VisibleWhenConverter : IValueConverter
         {
             null => false,
             bool b => b,
-            int i => i != 0,
+            int i => parameter as string == "Many" ? i > 1 : i != 0,
             string s => s.Length > 0,
             System.Collections.ICollection c => c.Count > 0,
             _ => true,
@@ -124,4 +124,13 @@ public sealed class ResourceRollErrorConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+}
+
+/// <summary>(Resource, typed amount) → <see cref="ResourceSpend"/> for the Play tab's "Spend" button.</summary>
+public sealed class ResourceSpendConverter : IMultiValueConverter
+{
+    public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
+        values is [Resource r, var amount] ? new ResourceSpend(r, int.TryParse(amount as string, out var n) ? n : 0) : null;
+
+    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

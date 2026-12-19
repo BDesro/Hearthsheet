@@ -172,6 +172,13 @@ public sealed class CharacterViewModel : Observable, IDisposable
     public ICommand AddSpell { get; }
     /// <summary>Opens the built-in spell list.</summary>
     public ICommand AddSpellFromList { get; }
+
+    /// <summary>A Sorcerer 2+ (the app manages their Sorcery Points); Details offers Metamagic only then.</summary>
+    public bool HasSorceryPool => SorceryPoints.Pool(Character) is not null;
+
+    /// <summary>Every built-in Metamagic option, ticked when the character knows it.</summary>
+    public IReadOnlyList<MetamagicToggle> MetamagicOptions =>
+        field ??= [.. MetamagicCatalog.All.Select(o => new MetamagicToggle(Character, o))];
     public ICommand AddResource { get; }
     public ICommand AddEffect { get; }
     public ICommand AddModifier { get; }
@@ -292,5 +299,25 @@ public sealed class CharacterViewModel : Observable, IDisposable
     {
         _session.Changed -= OnSessionChanged;
         _session.Dispose();
+    }
+}
+
+/// <summary>A Details checkbox: whether the character knows this Metamagic option.</summary>
+public sealed class MetamagicToggle(Character c, MetamagicOption option) : RowBase
+{
+    public string Name => option.Name;
+    public string Label => option.CostsSpellLevel ? $"{option.Name} (spell level)" : $"{option.Name} ({option.Cost} point{(option.Cost == 1 ? "" : "s")})";
+
+    public bool IsKnown
+    {
+        get => c.Spellcasting.Metamagic.Any(m => m.Trim().Equals(option.Name, StringComparison.OrdinalIgnoreCase));
+        set
+        {
+            if (value == IsKnown) return;
+            if (value) c.Spellcasting.Metamagic.Add(option.Name);
+            else foreach (var m in c.Spellcasting.Metamagic.Where(m => m.Trim().Equals(option.Name, StringComparison.OrdinalIgnoreCase)).ToList())
+                c.Spellcasting.Metamagic.Remove(m);
+            Raise(nameof(IsKnown));
+        }
     }
 }

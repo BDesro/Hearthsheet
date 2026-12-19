@@ -42,6 +42,18 @@ public sealed class PlayViewModel : Observable
         LongRest = new RelayCommand(DoLongRest);
         RollAttack = new RelayCommand(DoRollAttack, p => p is Attack);
         UseResource = new RelayCommand(DoUseResource, p => p is Resource);
+        SpendResource = new RelayCommand<ResourceSpend>(s => Act($"Spend {s.Amount} {s.Resource.Name}", c => c.SpendResource(s.Resource, s.Amount)),
+            s => s.Amount > 0 && s.Resource.Current >= s.Amount);
+        ConvertSlotToPoints = new RelayCommand(p =>
+        {
+            if ((p as SlotChoice ?? ConvertChoice) is not { } s) return;
+            Act($"Font of Magic: slot {s.Level} to points", c => c.ConvertSlotToPoints(s.Level, s.Pact));
+        }, p => p is SlotChoice || ConvertChoice is not null);
+        CreateSpellSlot = new RelayCommand(p =>
+        {
+            var level = p is SlotChoice s ? s.Level : p is int i ? i : 0;
+            Act($"Font of Magic: create level {level} slot", c => c.CreateSpellSlot(level));
+        }, p => p is SlotChoice or int);
         RestoreResource = new RelayCommand<Resource>(r => Act($"Restore {r.Name}", c =>
         {
             c.RestoreResource(r);
@@ -129,6 +141,8 @@ public sealed class PlayViewModel : Observable
     public ICommand RollAttack { get; }
     public ICommand UseResource { get; }
     public ICommand RestoreResource { get; }
+    /// <summary>Spends several uses at once; parameter <see cref="ResourceSpend"/>.</summary>
+    public ICommand SpendResource { get; }
     public ICommand ToggleSlot { get; }
     public ICommand TogglePactSlot { get; }
     public ICommand CastSpell { get; }
@@ -148,7 +162,46 @@ public sealed class PlayViewModel : Observable
     {
         Raise(nameof(PreparedSpells));
         Raise(nameof(Attacks));
+        Raise(nameof(SorceryPool));
+        Raise(nameof(SlotsToConvert));
+        Raise(nameof(ConvertChoice));
     }
+
+    /// <summary>The managed Sorcery Points pool, or null; Font of Magic shows only with one.</summary>
+    public Resource? SorceryPool => SorceryPoints.Pool(Character);
+
+    /// <summary>Slots Font of Magic can turn into points: every level with one available, pact slots included.</summary>
+    /// <remarks>The same list instance until its contents change, so a WPF ComboBox keeps its selection across refreshes.</remarks>
+    public IReadOnlyList<SlotChoice> SlotsToConvert
+    {
+        get
+        {
+            var slots = Character.Spellcasting.Slots.Where(s => s.Available > 0).Select(s => new SlotChoice(s.Level, false, $"Level {s.Level}"));
+            var pact = Character.Spellcasting.PactSlots;
+            List<SlotChoice> now = [.. slots, .. pact.Available > 0 ? [new SlotChoice(pact.Level, true, $"Pact level {pact.Level}")] : Array.Empty<SlotChoice>()];
+            if (!now.SequenceEqual(_slotsToConvert)) _slotsToConvert = now;
+            return _slotsToConvert;
+        }
+    }
+
+    private IReadOnlyList<SlotChoice> _slotsToConvert = [];
+    private SlotChoice? _convertChoice;
+
+    /// <summary>The slot "Slot → points" converts: the last pick while it is still available, else the first. Null (a list reset) is ignored.</summary>
+    public SlotChoice? ConvertChoice
+    {
+        get => _convertChoice is { } c && SlotsToConvert.Contains(c) ? c : SlotsToConvert.FirstOrDefault();
+        set { if (value is not null) _convertChoice = value; }
+    }
+
+    /// <summary>Slot levels Font of Magic can create, with their cost.</summary>
+    public IReadOnlyList<SlotChoice> SlotsToCreate { get; } =
+        [.. Enumerable.Range(1, 5).Select(l => new SlotChoice(l, false, $"Level {l} ({SorceryPoints.SlotCost(l)} points)"))];
+
+    /// <summary>Font of Magic: a slot (parameter <see cref="SlotChoice"/>) into points.</summary>
+    public ICommand ConvertSlotToPoints { get; }
+    /// <summary>Font of Magic: points into a slot (parameter <see cref="SlotChoice"/> or its level).</summary>
+    public ICommand CreateSpellSlot { get; }
 
     /// <summary>A button's CommandParameter ("5") or, with no parameter, the typed amount.</summary>
     private int Amount(object? parameter) =>
@@ -210,7 +263,8 @@ public sealed class PlayViewModel : Observable
         if (parameter is not Spell spell) return;
         _log.LogDebug("Gameplay action: {Action}", $"{(asRitual ? "Ritual" : "Cast")} {spell.Name}");
         var rolls = spell.SpellAttack || !string.IsNullOrWhiteSpace(spell.Damage);
-        var vm = rolls ? AttackRollViewModel.ForSpell(Character, spell, Random.Shared, asRitual) : null;
+        var metamagic = !asRitual && AttackRollViewModel.OffersMetamagic(Character);
+        var vm = rolls || metamagic ? AttackRollViewModel.ForSpell(Character, spell, Random.Shared, asRitual) : null;
         // Without a slot to pick, cast now: the cast reports a missing slot instead of a pointless roll.
         if (vm is null || (spell.Level > 0 && !asRitual && !vm.HasCastLevels))
         {
@@ -218,9 +272,16 @@ public sealed class PlayViewModel : Observable
             return;
         }
         if (!await _dialogs.AttackRollAsync(vm)) return;
-        Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual));
-        Record(vm.LogLine);
+        Record(Character.CastSpell(spell, vm.HasCastLevels ? vm.CastLevel : null, asRitual, vm.SelectedMetamagic));
+        if (vm.HasRolls) Record(vm.LogLine);
         if (vm is { IsHealing: true, ApplyToSelf: true, Total: { } healed }) Record(Character.Heal(healed));
+        // Eldritch Blast's later beams: one roll each, already cast; Cancel skips the rest.
+        for (var beam = 2; beam <= CharacterRules.Beams(Character, spell); beam++)
+        {
+            var next = AttackRollViewModel.ForSpell(Character, spell, Random.Shared, beam: beam);
+            if (!await _dialogs.AttackRollAsync(next)) break;
+            Record(next.LogLine);
+        }
     }
 
     private async Task DoUseResource(object? parameter)
@@ -265,3 +326,9 @@ public sealed class PlayViewModel : Observable
 }
 
 public sealed record QuickAddResult(string Name, object? Kind, string Description);
+
+/// <summary>The parameter for <see cref="PlayViewModel.SpendResource"/>.</summary>
+public sealed record ResourceSpend(Resource Resource, int Amount);
+
+/// <summary>A spell slot level for the Font of Magic pickers; <see cref="Pact"/> for the Warlock's pact slot.</summary>
+public sealed record SlotChoice(int Level, bool Pact, string Label);

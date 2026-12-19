@@ -1,3 +1,4 @@
+using Hearthsheet.Core.Content;
 using Hearthsheet.Core.Domain;
 using Hearthsheet.Core.Rules;
 using Hearthsheet.Presentation;
@@ -370,6 +371,42 @@ public class AttackRollViewModelTests
         Assert.Equal(label, Assert.Single(vm.Boxes).Label);
     }
 
+    [Theory]
+    [InlineData(4, null, "If the target moves before your next turn: 1d8 thunder")]
+    [InlineData(5, "1d8 thunder", "If the target moves before your next turn: 2d8 thunder")]
+    [InlineData(17, "3d8 thunder", "If the target moves before your next turn: 4d8 thunder")]
+    public void BoomingBlade_OnHitDiceStartAt5_MovingDamageScales(int level, string? onHit, string note)
+    {
+        var c = new Character();
+        c.Identity.Classes[0].Level = level;
+        var vm = AttackRollViewModel.ForSpell(c, new Spell { Name = "Booming Blade", Damage = "1d8 thunder" }, new Random(1));
+        Assert.Equal(onHit, vm.Boxes.SingleOrDefault()?.Label);
+        Assert.Equal(note, vm.SaveText);
+    }
+
+    [Fact]
+    public void GreenFlameBlade_SecondTargetAddsTheModifier()
+    {
+        var c = CharacterFactory.Create(new NewCharacterOptions("Ada", "Sorcerer", 11, "", ""));
+        c.Abilities.Charisma = 16;
+        var vm = AttackRollViewModel.ForSpell(c, new Spell { Name = "Green-Flame Blade", Damage = "1d8 fire" }, new Random(1));
+        Assert.Equal("2d8 fire", Assert.Single(vm.Boxes).Label);
+        Assert.Equal("A second creature within 5 feet takes 2d8 + 3 fire", vm.SaveText);
+    }
+
+    [Fact]
+    public void TollTheDead_AlternateSwitchesToD12s()
+    {
+        var c = new Character();
+        c.Identity.Classes[0].Level = 5;
+        var vm = AttackRollViewModel.ForSpell(c, new Spell { Name = "Toll the Dead", Damage = "1d8 necrotic", Save = Ability.Wisdom }, new Random(1));
+        Assert.True(vm.HasAlternate);
+        Assert.Equal("2d8 necrotic", Assert.Single(vm.Boxes).Label);
+        vm.UseAlternate = true;
+        Assert.Equal("2d12 necrotic", Assert.Single(vm.Boxes).Label);
+        Assert.False(AttackRollViewModel.ForSpell(c, new Spell { Name = "Fire Bolt", Damage = "1d10 fire" }, new Random(1)).HasAlternate);
+    }
+
     [Fact]
     public void Upcast_OffersAvailableSlots_AndAddsDicePerLevel()
     {
@@ -440,5 +477,60 @@ public class AttackRollViewModelTests
 
         vm.Boxes.First().Input = "";
         Assert.Equal("", vm.TotalsText);
+    }
+
+    private static Character MetaSorcerer(params string[] known)
+    {
+        var c = CharacterFactory.Create(new NewCharacterOptions("Ada", "Sorcerer", 7, "", ""));
+        foreach (var k in known) c.Spellcasting.Metamagic.Add(k);
+        return c;
+    }
+
+    private static readonly Spell Haste = new() { Name = "Haste", Level = 3, Concentration = true };
+
+    [Fact]
+    public void Metamagic_OfferedOnlyWithPoolPointsAndNotRitual()
+    {
+        Assert.Empty(AttackRollViewModel.ForSpell(MetaSorcerer(), Haste, new Random(1)).Metamagic);
+        var c = MetaSorcerer("Twinned", "Quickened");
+        Assert.Equal(["Twinned", "Quickened"], AttackRollViewModel.ForSpell(c, Haste, new Random(1)).Metamagic.Select(m => m.Name));
+        Assert.Empty(AttackRollViewModel.ForSpell(c, Haste, new Random(1), asRitual: true).Metamagic);
+        SorceryPoints.Pool(c)!.Current = 0;
+        Assert.Empty(AttackRollViewModel.ForSpell(c, Haste, new Random(1)).Metamagic);
+        Assert.False(AttackRollViewModel.ForSpell(c, Haste, new Random(1)).HasMetamagic);
+    }
+
+    [Fact]
+    public void Metamagic_SecondOptionReplacesFirst_EmpoweredCombines()
+    {
+        var vm = AttackRollViewModel.ForSpell(MetaSorcerer("Twinned", "Quickened", "Empowered"), Haste, new Random(1));
+        MetamagicChoice Choice(string n) => vm.Metamagic.Single(m => m.Name == n);
+        Choice("Twinned").IsSelected = true;
+        Choice("Quickened").IsSelected = true;
+        Assert.False(Choice("Twinned").IsSelected);
+        Choice("Empowered").IsSelected = true;
+        Assert.Equal(["Quickened", "Empowered"], vm.SelectedMetamagic);
+    }
+
+    [Fact]
+    public void Metamagic_CostAndAffordability()
+    {
+        var c = MetaSorcerer("Twinned", "Heightened");
+        var vm = AttackRollViewModel.ForSpell(c, Haste, new Random(1));
+        Assert.Equal((0, "", true), (vm.MetamagicCost, vm.MetamagicText, vm.CanAffordMetamagic));
+        vm.Metamagic.Single(m => m.Name == "Twinned").IsSelected = true;
+        Assert.Equal((3, "3 sorcery points (4 left after)", true), (vm.MetamagicCost, vm.MetamagicText, vm.CanAffordMetamagic));
+        SorceryPoints.Pool(c)!.Current = 2;
+        vm = AttackRollViewModel.ForSpell(c, Haste, new Random(1));
+        vm.Metamagic.Single(m => m.Name == "Heightened").IsSelected = true;
+        Assert.Equal(("Not enough sorcery points: 3 needed, 2 left", false), (vm.MetamagicText, vm.CanAffordMetamagic));
+    }
+
+    [Fact]
+    public void RolllessSpell_HasNoRolls()
+    {
+        var vm = AttackRollViewModel.ForSpell(MetaSorcerer("Twinned"), Haste, new Random(1));
+        Assert.False(vm.HasRolls);
+        Assert.True(AttackRollViewModel.ForSpell(MetaSorcerer(), new Spell { Name = "Fire Bolt", Damage = "1d10 fire" }, new Random(1)).HasRolls);
     }
 }

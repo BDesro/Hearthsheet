@@ -240,6 +240,8 @@ public sealed class Currency : Observable
 public sealed class Resource : Observable
 {
     public string Name { get; set => Set(ref field, value ?? ""); } = "";
+    /// <summary>Non-empty for a pool the app manages from the character's classes (e.g. "Sorcerer"); empty for the player's own.</summary>
+    public string Source { get; set => Set(ref field, value ?? ""); } = "";
     public int Maximum { get; set => SetClamped(ref field, value, 0, 999); } = 1;
     public int Current { get; set => SetClamped(ref field, value, 0, 999); } = 1;
     public RecoveryTiming Recovery { get; set => Set(ref field, value); } = RecoveryTiming.LongRest;
@@ -297,8 +299,11 @@ public sealed class SpellSlotLevel : Observable
 {
     public int Level { get; set => SetClamped(ref field, value, 1, 9); } = 1;
     public int Maximum { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
+    /// <summary>Spent slots, created ones included; may exceed <see cref="Maximum"/> by up to <see cref="Created"/>.</summary>
     public int Expended { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
-    public int Available => Math.Max(0, Maximum - Expended);
+    /// <summary>Extra slots made with Font of Magic; they fade on a long rest.</summary>
+    public int Created { get; set { if (value != field) { SetClamped(ref field, value, 0, 20); Raise(nameof(Available)); } } }
+    public int Available => Math.Max(0, Maximum + Created - Expended);
 }
 
 /// <summary>Warlock Pact Magic: all slots share one level and come back on any rest.</summary>
@@ -319,6 +324,8 @@ public sealed class Spellcasting : Observable
     public ObservableCollection<SpellSlotLevel> Slots { get; init; } =
         [.. Enumerable.Range(1, 9).Select(l => new SpellSlotLevel { Level = l })];
     public ObservableCollection<Spell> Spells { get; init; } = [];
+    /// <summary>Names of the Metamagic options the character knows (see MetamagicCatalog).</summary>
+    public ObservableCollection<string> Metamagic { get; init; } = [];
 
     public SpellSlotLevel SlotLevel(int level) => Slots.First(s => s.Level == level);
 }
