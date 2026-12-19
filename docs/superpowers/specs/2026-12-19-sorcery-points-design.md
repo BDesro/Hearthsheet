@@ -71,8 +71,10 @@ The table plays **2014 rules** (multiclass slots and concentration follow 2014; 
 - **Existing characters** *(builder-check call)*: when a `CharacterSession` opens a character, run the **pool part only**
   (not the slot recompute, which would rewrite slot maximums on load). So an existing Sorcerer 5 gets the pool the first
   time it is opened, with Current = Maximum.
-  - Sorcerer level ≥ 2 and no resource with `Source == "Sorcerer"`: add one — Name "Sorcery Points", Maximum = Current =
-    Sorcerer level, Recovery LongRest.
+  - Sorcerer level ≥ 2 and no resource with `Source == "Sorcerer"`: if an unmanaged resource is named "Sorcery Points"
+    (trimmed, case-insensitive; e.g. one the player made by hand, or a pool released earlier), adopt it by setting its
+    `Source`, keeping its Current. Otherwise add one — Name "Sorcery Points", Maximum = Current = Sorcerer level,
+    Recovery LongRest. *(Planning call: never create a second pool beside the player's own.)*
   - Sorcerer level ≥ 2 and the row exists: set Maximum = Sorcerer level; clamp Current to it.
   - *(builder-check call)* Only `LevelUp` adds the new points to Current (the difference in maximum), matching a level-up
     granting a new slot. A hand edit of the level only sets the maximum and clamps; it can't tell a level-up from a typo
