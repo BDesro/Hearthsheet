@@ -22,6 +22,8 @@ public sealed class DamageBox : Observable
     public string Label { get; private set; } = "";
     public int Min { get; private set; }
     public int Max { get; private set; }
+    /// <summary>"(1–8)", the range to type; with a flat bonus, "(roll 1–8, total 4–11)", since the box takes the dice alone.</summary>
+    public string RangeText { get; private set; } = "";
     public int? Value { get; private set; }
     public string? Error { get; private set; }
 
@@ -44,6 +46,7 @@ public sealed class DamageBox : Observable
         var dice = string.Join(" + ", part.Dice.Select(d => $"{d.Count}d{d.Sides}"));
         var flat = part.Flat > 0 ? $" + {part.Flat}" : part.Flat < 0 ? $" − {-part.Flat}" : "";
         Label = $"{dice}{flat} {(part.Type.Length > 0 ? part.Type : _untypedLabel)}".TrimEnd();
+        RangeText = part.Flat == 0 ? $"({Min}–{Max})" : $"(roll {Min}–{Max}, total {Min + part.Flat}–{Max + part.Flat})";
         Validate();
         Raise(string.Empty);
     }

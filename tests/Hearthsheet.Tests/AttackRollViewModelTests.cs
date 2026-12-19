@@ -419,6 +419,17 @@ public class AttackRollViewModelTests
     }
 
     [Fact]
+    public void RangeText_AddsTheTotal_WhenThereIsAFlatBonus()
+    {
+        var vm = Roll();
+        Assert.Equal("(roll 1–8, total 4–11)", vm.Boxes.Single(b => b.Part.Type == "slashing").RangeText);
+        Assert.Equal("(2–12)", vm.Boxes.Single(b => b.Part.Type == "fire").RangeText);
+
+        vm.IsCritical = true; // the flat bonus isn't doubled
+        Assert.Equal("(roll 2–16, total 5–19)", vm.Boxes.Single(b => b.Part.Type == "slashing").RangeText);
+    }
+
+    [Fact]
     public void Totals_StayBlank_UntilADamageRollIsIn()
     {
         var vm = Roll();
