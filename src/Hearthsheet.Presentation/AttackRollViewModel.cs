@@ -243,10 +243,12 @@ public sealed class AttackRollViewModel : Observable
         }
     }
 
+    /// <summary>"Fire 7 · Total 7"; blank until at least one damage roll is in (flat-only damage has no boxes and always shows).</summary>
     public string TotalsText
     {
         get
         {
+            if (_boxes.Count > 0 && _boxes.All(b => b.Value is null)) return "";
             var totals = Totals();
             return totals.Count == 0 ? "" : string.Join(" · ",
                 totals.Select(t => $"{Capitalize(t.Type.Length > 0 ? t.Type : _untyped)} {t.Total}")
