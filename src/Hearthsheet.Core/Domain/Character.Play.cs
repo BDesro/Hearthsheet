@@ -236,7 +236,7 @@ public sealed partial class Character
     }
 
     /// <summary>
-    /// Casts a spell: cantrips and rituals-as-rituals are free; otherwise uses the lowest available slot at or
+    /// Casts a spell: cantrips, rituals-as-rituals and an invocation's at-will spell at its own level are free; otherwise uses the lowest available slot at or
     /// above the requested level. Concentration spells replace any current concentration. A spell with
     /// modifiers puts them on the caster as an effect, which ends with the concentration or on a long rest.
     /// </summary>
@@ -264,6 +264,10 @@ public sealed partial class Character
         if (spell.Level == 0 || (asRitual && spell.Ritual))
         {
             result = asRitual ? $"Cast {name} as a ritual." : $"Cast {name}.";
+        }
+        else if ((slotLevel ?? spell.Level) <= spell.Level && InvocationCatalog.AtWill(this, spell) is { } invocation)
+        {
+            result = $"Cast {name} at will ({invocation.Name}).";
         }
         else
         {

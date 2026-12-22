@@ -40,13 +40,13 @@
                             <Ellipse x:Name="Ring" Margin="-2.5" Stroke="{StaticResource SheetLine}" StrokeThickness="1" Visibility="Collapsed" />
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <DataTrigger Binding="{Binding Model.Proficiency}" Value="Half">
+                            <DataTrigger Binding="{Binding Proficiency}" Value="Half">
                                 <Setter TargetName="Half" Property="Visibility" Value="Visible" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding Model.Proficiency}" Value="Proficient">
+                            <DataTrigger Binding="{Binding Proficiency}" Value="Proficient">
                                 <Setter TargetName="Fill" Property="Visibility" Value="Visible" />
                             </DataTrigger>
-                            <DataTrigger Binding="{Binding Model.Proficiency}" Value="Expertise">
+                            <DataTrigger Binding="{Binding Proficiency}" Value="Expertise">
                                 <Setter TargetName="Fill" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                             </DataTrigger>

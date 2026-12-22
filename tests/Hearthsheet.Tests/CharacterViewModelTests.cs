@@ -332,6 +332,30 @@ public class CharacterViewModelTests
         Assert.False(_vm.HasSorceryPool);
     }
 
+    [Fact]
+    public void InvocationToggles_AddAndRemoveFeatures_AskingBeforeLosingNotes()
+    {
+        Assert.False(SorcererVm().HasInvocations);
+        var c = CharacterFactory.Create(new NewCharacterOptions("Wil", "Warlock", 5, "", ""));
+        var vm = new CharacterViewModel(new CharacterSession(c), RestService.CreateDefault(), _dialogs, NullLogger.Instance, _posted.Enqueue);
+        Assert.True(vm.HasInvocations);
+        var sight = vm.InvocationOptions.Single(o => o.Name == "Devil's Sight");
+        sight.IsKnown = true;
+        Assert.Equal("1 known; a level 5 Warlock knows 3.", vm.InvocationText);
+        sight.IsKnown = false; // nothing typed: no question
+        Assert.False(sight.IsKnown);
+
+        sight.IsKnown = true;
+        c.Features.Single(f => f.Name == "Devil's Sight").Description = "120 feet";
+        _dialogs.ConfirmAnswer = false;
+        sight.IsKnown = false;
+        Assert.True(sight.IsKnown);
+        _dialogs.ConfirmAnswer = true;
+        sight.IsKnown = false;
+        Assert.False(sight.IsKnown);
+        Assert.Equal("Sculptor of Flesh (Warlock 7; Polymorph once per long rest)", vm.InvocationOptions.Single(o => o.Name == "Sculptor of Flesh").Label);
+    }
+
     private sealed class FakeDialogs : IDialogs
     {
         public bool ConfirmAnswer { get; set; }

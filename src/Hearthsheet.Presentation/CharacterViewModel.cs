@@ -36,7 +36,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
         SpellLevels = [.. Enumerable.Range(0, 10).Select(l => new SpellLevelRow(l, l == 0 ? null : c.Spellcasting.SlotLevel(l)))];
         Conditions = [.. Enum.GetValues<Condition>().Select(x => new ConditionToggle(c, x))];
 
-        CycleSkillProficiency = new RelayCommand<SkillRow>(row => row.Model.Proficiency = row.Model.Proficiency switch
+        CycleSkillProficiency = new RelayCommand<SkillRow>(row => row.Model.Proficiency = row.Proficiency switch
         {
             ProficiencyLevel.None => ProficiencyLevel.Proficient,
             ProficiencyLevel.Proficient => ProficiencyLevel.Expertise,
@@ -179,6 +179,17 @@ public sealed class CharacterViewModel : Observable, IDisposable
     /// <summary>Every built-in Metamagic option, ticked when the character knows it.</summary>
     public IReadOnlyList<MetamagicToggle> MetamagicOptions =>
         field ??= [.. MetamagicCatalog.All.Select(o => new MetamagicToggle(Character, o))];
+
+    /// <summary>A Warlock 2+, or anyone who already knows an invocation (Eldritch Adept).</summary>
+    public bool HasInvocations => InvocationCatalog.WarlockLevel(Character) >= 2 || InvocationOptions.Any(o => o.IsKnown);
+
+    /// <summary>"2 known; a level 5 Warlock knows 3."</summary>
+    public string InvocationText => $"{InvocationOptions.Count(o => o.IsKnown)} known"
+        + (InvocationCatalog.WarlockLevel(Character) is >= 2 and var level ? $"; a level {level} Warlock knows {InvocationCatalog.KnownAt(level)}." : ".");
+
+    /// <summary>Every built-in Eldritch Invocation, ticked when the character has it as a feature.</summary>
+    public IReadOnlyList<InvocationToggle> InvocationOptions =>
+        field ??= [.. InvocationCatalog.All.Select(o => new InvocationToggle(Character, o, _dialogs))];
     public ICommand AddResource { get; }
     public ICommand AddEffect { get; }
     public ICommand AddModifier { get; }
@@ -235,6 +246,7 @@ public sealed class CharacterViewModel : Observable, IDisposable
         foreach (var row in Weapons) row.Refresh();
         foreach (var row in SpellLevels) row.Refresh();
         foreach (var row in Conditions) row.Refresh();
+        foreach (var row in InvocationOptions) row.Refresh();
         Raise(string.Empty);
         Play.Refresh();
     }
@@ -319,5 +331,48 @@ public sealed class MetamagicToggle(Character c, MetamagicOption option) : RowBa
                 c.Spellcasting.Metamagic.Remove(m);
             Raise(nameof(IsKnown));
         }
+    }
+}
+
+/// <summary>A Details checkbox: whether the character knows this Eldritch Invocation (has it as a feature).</summary>
+public sealed class InvocationToggle(Character c, Invocation invocation, IDialogs dialogs) : RowBase
+{
+    public string Name => invocation.Name;
+
+    /// <summary>"Sculptor of Flesh (Warlock 7; Polymorph once per long rest)".</summary>
+    public string Label
+    {
+        get
+        {
+            var facts = string.Join("; ", new[]
+            {
+                invocation.Level > 0 ? $"Warlock {invocation.Level}" : "",
+                invocation.Requires,
+                invocation.Spell.Length > 0 ? $"{invocation.Spell} {(invocation.AtWill ? "at will" : "once per long rest")}" : "",
+            }.Where(f => f.Length > 0));
+            return facts.Length > 0 ? $"{Name} ({facts})" : Name;
+        }
+    }
+
+    public bool IsKnown
+    {
+        get => InvocationCatalog.Knows(c, Name);
+        set
+        {
+            if (value == IsKnown) return;
+            if (value) InvocationCatalog.Learn(c, invocation);
+            else _ = Forget();
+            Raise(nameof(IsKnown));
+        }
+    }
+
+    /// <summary>Asks first when the feature holds something the player typed.</summary>
+    private async Task Forget()
+    {
+        var features = InvocationCatalog.FeaturesFor(c, Name).ToList();
+        if (features.All(f => f.Description.Length == 0 && f.Modifiers.Count == 0)
+            || await dialogs.ConfirmAsync($"Remove “{Name}” with its notes and modifiers?"))
+            foreach (var f in features) c.Features.Remove(f);
+        Raise(nameof(IsKnown));
     }
 }
