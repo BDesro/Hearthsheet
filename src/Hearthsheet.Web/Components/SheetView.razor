@@ -87,7 +87,7 @@
                         <div class="box skills">
                             @foreach (var s in Vm.Skills)
                             {
-                                var level = s.Model.Proficiency;
+                                var level = s.Proficiency;
                                 <div class="check-line" @key="s">
                                     @* Cycles None → Proficient → Expertise (half proficiency is set in Details). The fill and ring show the level, not colour. *@
                                     <button type="button" class="dot skill-dot @level.ToString().ToLowerInvariant()"

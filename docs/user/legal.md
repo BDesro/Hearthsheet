@@ -8,7 +8,7 @@ Hearthsheet is also not affiliated with the D&D 5e wikidot ([dnd5e.wikidot.com](
 
 ## What's inside
 
-Hearthsheet contains game-mechanical facts (names, hit dice, saving throws, spell-slot tables, and each built-in spell's level, school, range, duration, damage dice and so on, and the Metamagic option names and their sorcery point costs), not rulebook text. It has no spell, feat, class-feature or monster descriptions. Any description you see is one you typed in yourself.
+Hearthsheet contains game-mechanical facts (names, hit dice, saving throws, spell-slot tables, and each built-in spell's level, school, range, duration, damage dice and so on, the Metamagic option names and their sorcery point costs, and the Eldritch Invocation names, prerequisites and granted spells), not rulebook text. It has no spell, feat, class-feature or monster descriptions. Any description you see is one you typed in yourself.
 
 This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC, available at [https://dnd.wizards.com/resources/systems-reference-document](https://dnd.wizards.com/resources/systems-reference-document). The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License, available at [https://creativecommons.org/licenses/by/4.0/legalcode](https://creativecommons.org/licenses/by/4.0/legalcode).
 

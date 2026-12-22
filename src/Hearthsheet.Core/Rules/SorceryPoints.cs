@@ -11,8 +11,7 @@ public static class SorceryPoints
     public const string Source = "Sorcerer";
     public const string DefaultName = "Sorcery Points";
 
-    public static int SorcererLevel(Character c) =>
-        c.Identity.Classes.Where(e => e.Name.Trim().Equals("Sorcerer", StringComparison.OrdinalIgnoreCase)).Sum(e => e.Level);
+    public static int SorcererLevel(Character c) => CharacterRules.LevelIn(c, "Sorcerer");
 
     /// <summary>The managed pool: the first resource marked with <see cref="Source"/>.</summary>
     public static Resource? Pool(Character c) => c.Resources.FirstOrDefault(r => r.Source == Source);

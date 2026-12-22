@@ -45,6 +45,8 @@ public sealed class SkillRow(Character c, SkillEntry entry) : RowBase
     public string Name => entry.Skill.DisplayName();
     public string AbilityAbbreviation => entry.Skill.GoverningAbility().Abbreviation();
     public int Modifier => CharacterRules.SkillModifier(c, entry.Skill);
+    /// <summary>What the sheet's dot shows: the stored level, raised by an invocation that grants the skill.</summary>
+    public ProficiencyLevel Proficiency => CharacterRules.SkillProficiency(c, entry.Skill);
 }
 
 /// <summary>A weapon attack shows and edits its weapon's ability, shows its derived proficiency, and a blank name follows the weapon's.</summary>

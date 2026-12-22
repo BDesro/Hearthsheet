@@ -56,6 +56,10 @@ public static class CharacterRules
 
     public static int TotalLevel(Character c) => c.Identity.Classes.Sum(e => e.Level);
 
+    /// <summary>Levels in the named class; 0 when the character has none.</summary>
+    public static int LevelIn(Character c, string className) =>
+        c.Identity.Classes.Where(e => e.Name.Trim().Equals(className, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Level);
+
     public static int ProficiencyBonus(Character c) => ProficiencyBonus(TotalLevel(c));
 
     /// <summary>Modifiers from features, active effects, and equipped (and, where required, attuned) items.</summary>
@@ -104,11 +108,19 @@ public static class CharacterRules
         return Resolve(c, baseValue, StatTargets.AllSaves, StatTargets.Save(a));
     }
 
+    /// <summary>The skill's own proficiency, or at least proficient when an invocation (Beguiling Influence) grants it.</summary>
+    public static ProficiencyLevel SkillProficiency(Character c, Skill s)
+    {
+        var own = c.SkillEntry(s).Proficiency;
+        return own < ProficiencyLevel.Proficient && s is (Skill.Deception or Skill.Persuasion)
+               && InvocationCatalog.Knows(c, InvocationCatalog.BeguilingInfluence) ? ProficiencyLevel.Proficient : own;
+    }
+
     public static int SkillModifier(Character c, Skill s)
     {
         var entry = c.SkillEntry(s);
         var baseValue = AbilityModifier(c, s.GoverningAbility())
-                        + ProficiencyContribution(entry.Proficiency, ProficiencyBonus(c))
+                        + ProficiencyContribution(SkillProficiency(c, s), ProficiencyBonus(c))
                         + entry.Bonus;
         return Resolve(c, baseValue, StatTargets.AllSkills, StatTargets.SkillCheck(s));
     }
@@ -163,27 +175,33 @@ public static class CharacterRules
     /// <summary>Cantrip damage dice multiplier by character level: ×2 at 5, ×3 at 11, ×4 at 17.</summary>
     public static int CantripTier(Character c) => TotalLevel(c) switch { >= 17 => 4, >= 11 => 3, >= 5 => 2, _ => 1 };
 
-    /// <summary>Slot levels the spell can be cast at right now (regular or pact slots), lowest first; empty for a cantrip.</summary>
+    /// <summary>
+    /// Levels the spell can be cast at right now (regular or pact slots, or its own level when an invocation casts it at
+    /// will), lowest first; empty for a cantrip.
+    /// </summary>
     public static IReadOnlyList<int> CastLevels(Character c, Spell spell)
     {
         if (spell.Level == 0) return [];
         var pact = c.Spellcasting.PactSlots;
         return c.Spellcasting.Slots.Where(s => s.Available > 0).Select(s => s.Level)
             .Append(pact.Available > 0 ? pact.Level : 0)
+            .Append(InvocationCatalog.AtWill(c, spell) is not null ? spell.Level : 0)
             .Where(l => l >= spell.Level).Distinct().Order().ToList();
     }
 
     /// <summary>
     /// The spell's damage when cast at <paramref name="castLevel"/>: cantrip dice multiplied by <see cref="CantripTier"/>,
     /// <see cref="Spell.UpcastDamage"/> added once per level above the spell's, then the spellcasting ability modifier
-    /// when <see cref="Spell.AddAbilityModifier"/>. Null when the damage text isn't plain dice. Eldritch Blast is one
+    /// when <see cref="Spell.AddAbilityModifier"/> (Agonizing Blast adds Charisma to Eldritch Blast). Null when the damage text isn't plain dice. Eldritch Blast is one
     /// beam's damage (<see cref="Beams"/>), a blade cantrip its on-hit dice (<see cref="CantripNote"/>), and
     /// <paramref name="alternate"/> picks Toll the Dead's d12s (<see cref="AlternateDamageLabel"/>).
     /// </summary>
     public static IReadOnlyList<DamagePart>? SpellDamageParts(Character c, Spell spell, int castLevel, bool alternate = false)
     {
         if (ScaledSpellDice(c, spell, castLevel, alternate) is not { } parts) return null;
-        if (!spell.AddAbilityModifier || CasterFor(c, spell)?.SpellcastingAbility is not { } a) return parts;
+        var added = IsCantrip(spell, EldritchBlast) && InvocationCatalog.Knows(c, InvocationCatalog.AgonizingBlast) ? Ability.Charisma
+            : spell.AddAbilityModifier ? CasterFor(c, spell)?.SpellcastingAbility : null;
+        if (added is not { } a) return parts;
         var mod = AbilityModifier(c, a);
         return parts.Count == 0 ? [new DamagePart("", [], mod)] : [parts[0] with { Flat = parts[0].Flat + mod }, .. parts.Skip(1)];
     }

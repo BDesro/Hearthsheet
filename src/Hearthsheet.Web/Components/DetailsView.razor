@@ -409,6 +409,20 @@
                         </div>
                     </fieldset>
                 }
+                @if (Vm.HasInvocations)
+                {
+                    <details class="card">
+                        <summary>Eldritch Invocations</summary>
+                        <p>@Vm.InvocationText</p>
+                        <p class="hint">Ticking one adds it to Features &amp; Traits, plus any spell it grants. At-will spells cast without a slot; Agonizing Blast and Beguiling Influence are applied for you. Unticking leaves the spell in your list.</p>
+                        <div class="chips">
+                            @foreach (var i in Vm.InvocationOptions)
+                            {
+                                <label class="inline" @key="i"><input type="checkbox" @bind="i.IsKnown" /> @i.Label</label>
+                            }
+                        </div>
+                    </details>
+                }
                 <div class="card-head">
                     <h4>Spells</h4>
                     <div>
